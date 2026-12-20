@@ -1,6 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useMessages } from "@/lib/i18n/messages";
 import { ingestPlaybookImageUrl, ingestPlaybookImages } from "@/lib/playbook/addPlaybookImages";
-import { PLAYBOOK_IMAGE_MAX_MB, removeImage } from "@/lib/playbook/images";
+import {
+  PLAYBOOK_IMAGE_MAX_MB,
+  describeNewImages,
+  playbookImagePrimaryLabel,
+  removeImage,
+} from "@/lib/playbook/images";
 import { peekPlaybookImageBitmap } from "@/lib/playbook/playbookImageBitmaps";
 import type { PlaybookImage } from "@/lib/playbook/types";
 import { usePlaybookImageBitmaps } from "@/lib/playbook/usePlaybookImageBitmaps";
@@ -18,6 +24,19 @@ interface Props {
   onError: (message: string | null) => void;
 }
 
+function fillCopy(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+}
+
+function withImageDescription(image: PlaybookImage, description: string): PlaybookImage {
+  if (description === "") {
+    const next = { ...image };
+    delete next.description;
+    return next;
+  }
+  return { ...image, description };
+}
+
 export function PlaybookImages({
   images,
   onImages,
@@ -28,18 +47,23 @@ export function PlaybookImages({
   error,
   onError,
 }: Props) {
+  const messages = useMessages().playbook;
   const inputId = useId();
   const pickerTitleId = useId();
   const viewerTitleId = useId();
+  const addDescriptionId = useId();
+  const editDescriptionId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
+  const [addDescription, setAddDescription] = useState("");
   const bitmaps = usePlaybookImageBitmaps(images.map((image) => image.id));
   const open = images.find((image) => image.id === openId) ?? null;
   const openSrc = open
     ? (bitmaps.get(open.id)?.src ?? peekPlaybookImageBitmap(open.id)?.src)
     : null;
+  const openLabel = open ? playbookImagePrimaryLabel(open) : "";
 
   useEffect(() => {
     if (!pendingPin) return;
@@ -55,6 +79,7 @@ export function PlaybookImages({
       }
       if (!pendingPin) return;
       setUrl("");
+      setAddDescription("");
       onCancelPin();
     };
     window.addEventListener("keydown", onKey);
@@ -65,12 +90,14 @@ export function PlaybookImages({
     result: { images: PlaybookImage[]; error: string | null },
     closePin: boolean,
   ) => {
-    onImages(result.images);
+    const next = describeNewImages(images, result.images, addDescription);
+    onImages(next);
     onError(result.error);
-    const added = result.images[result.images.length - 1];
+    const added = next[next.length - 1];
     if (added && added !== images[images.length - 1]) onOpen(added.id);
     if (closePin && pendingPin) {
       setUrl("");
+      setAddDescription("");
       onCancelPin();
     }
   };
@@ -94,6 +121,7 @@ export function PlaybookImages({
 
   const cancelPin = () => {
     setUrl("");
+    setAddDescription("");
     onCancelPin();
   };
 
@@ -102,18 +130,40 @@ export function PlaybookImages({
     if (openId === id) onOpen(null);
   };
 
+  const descriptionField = (
+    id: string,
+    value: string,
+    onChange: (value: string) => void,
+    disabled = false,
+  ) => (
+    <label className="playbook-field playbook-image-description" htmlFor={id}>
+      {messages.photoDescription}
+      <textarea
+        id={id}
+        aria-label={messages.photoDescription}
+        value={value}
+        placeholder={messages.photoDescriptionPlaceholder}
+        disabled={disabled}
+        rows={4}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+
   const addForm = (
     <div className="playbook-image-add">
+      {descriptionField(addDescriptionId, addDescription, setAddDescription, pending)}
+      <p className="playbook-lead">{messages.photoDescriptionHint}</p>
       <div className="playbook-video-add">
         <label className="playbook-field" htmlFor={inputId}>
-          Images
+          {messages.images}
           <input
             id={inputId}
             ref={inputRef}
             type="file"
             accept={ACCEPT}
             multiple
-            aria-label="Add playbook image"
+            aria-label={messages.addPlaybookImage}
             disabled={pending}
             onChange={(event) => {
               void addFiles(Array.from(event.target.files ?? []));
@@ -131,12 +181,12 @@ export function PlaybookImages({
           }}
         >
           <label className="playbook-field">
-            Image URL
+            {messages.imageUrl}
             <input
               ref={urlRef}
-              aria-label="Image URL"
+              aria-label={messages.imageUrl}
               value={url}
-              placeholder="https://i.imgur.com/…"
+              placeholder={messages.imageUrlPlaceholder}
               disabled={pending}
               onChange={(event) => {
                 setUrl(event.target.value);
@@ -145,7 +195,7 @@ export function PlaybookImages({
             />
           </label>
           <button type="submit" disabled={pending || url.trim() === ""}>
-            {pending ? "Adding…" : "Add"}
+            {pending ? messages.adding : messages.add}
           </button>
         </form>
       ) : null}
@@ -157,13 +207,14 @@ export function PlaybookImages({
       {pendingPin ? null : error ? <p className="error">{error}</p> : null}
       {images.length === 0 ? (
         <p className="playbook-lead">
-          Place a photo pin or drop a PNG, JPEG, or WebP on the radar ({PLAYBOOK_IMAGE_MAX_MB} MB
-          max). Files stay on this machine.
+          {fillCopy(messages.photoLead, { max: String(PLAYBOOK_IMAGE_MAX_MB) })}
         </p>
       ) : (
         <ul className="playbook-video-list">
           {images.map((image) => {
             const thumb = bitmaps.get(image.id) ?? peekPlaybookImageBitmap(image.id);
+            const label = playbookImagePrimaryLabel(image);
+            const caption = image.description?.trim() ?? "";
             return (
               <li key={image.id} className="playbook-video">
                 <button
@@ -171,17 +222,25 @@ export function PlaybookImages({
                   className={
                     image.id === openId ? "playbook-video-open is-active" : "playbook-video-open"
                   }
+                  aria-label={label}
                   onClick={() => onOpen(image.id)}
                 >
                   <span className="playbook-video-thumb">
                     {thumb ? <img src={thumb.src} alt="" /> : null}
                   </span>
-                  <span>{image.name}</span>
+                  <span className="playbook-image-meta">
+                    <span className="playbook-image-caption">
+                      {caption === "" ? image.name : caption}
+                    </span>
+                    {caption === "" ? null : (
+                      <span className="playbook-image-name">{image.name}</span>
+                    )}
+                  </span>
                 </button>
                 <button
                   type="button"
                   className="playbook-video-remove"
-                  aria-label={`Remove ${image.name}`}
+                  aria-label={fillCopy(messages.removePhoto, { name: label })}
                   onClick={() => remove(image.id)}
                 >
                   ×
@@ -200,13 +259,13 @@ export function PlaybookImages({
             aria-labelledby={pickerTitleId}
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id={pickerTitleId}>Add photo</h2>
-            <p>Choose a PNG, JPEG, or WebP, or paste an image URL.</p>
+            <h2 id={pickerTitleId}>{messages.addPhoto}</h2>
+            <p>{messages.addPhotoLead}</p>
             {addForm}
             {error ? <p className="error">{error}</p> : null}
             <div className="home-modal-actions">
               <button type="button" className="ghost" onClick={cancelPin}>
-                Cancel
+                {messages.cancel}
               </button>
             </div>
           </div>
@@ -221,16 +280,24 @@ export function PlaybookImages({
             aria-labelledby={viewerTitleId}
             onClick={(event) => event.stopPropagation()}
           >
-            <h2 id={viewerTitleId}>{open.name}</h2>
+            <h2 id={viewerTitleId}>{openLabel}</h2>
             <div className="playbook-image-frame">
-              {openSrc ? <img src={openSrc} alt={open.name} /> : null}
+              {openSrc ? <img src={openSrc} alt={openLabel} /> : null}
             </div>
+            {descriptionField(editDescriptionId, open.description ?? "", (value) => {
+              onImages(
+                images.map((image) =>
+                  image.id === open.id ? withImageDescription(image, value) : image,
+                ),
+              );
+            })}
+            {open.description?.trim() ? <p className="playbook-image-name">{open.name}</p> : null}
             <div className="home-modal-actions">
               <button type="button" className="ghost" onClick={() => remove(open.id)}>
-                Delete
+                {messages.delete}
               </button>
               <button type="button" className="ghost" onClick={() => onOpen(null)}>
-                Close
+                {messages.close}
               </button>
             </div>
           </div>

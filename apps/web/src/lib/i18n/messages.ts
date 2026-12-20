@@ -18,6 +18,24 @@ export interface ChromeMessages {
     heatmap: string;
     summary: string;
   };
+  playbook: {
+    images: string;
+    addPlaybookImage: string;
+    imageUrl: string;
+    imageUrlPlaceholder: string;
+    add: string;
+    adding: string;
+    addPhoto: string;
+    addPhotoLead: string;
+    photoLead: string;
+    photoDescription: string;
+    photoDescriptionHint: string;
+    photoDescriptionPlaceholder: string;
+    cancel: string;
+    delete: string;
+    close: string;
+    removePhoto: string;
+  };
 }
 
 export const en = {
@@ -35,6 +53,26 @@ export const en = {
     heatmap: "Heat",
     summary: "Summary",
   },
+  playbook: {
+    images: "Images",
+    addPlaybookImage: "Add playbook image",
+    imageUrl: "Image URL",
+    imageUrlPlaceholder: "https://i.imgur.com/…",
+    add: "Add",
+    adding: "Adding…",
+    addPhoto: "Add photo",
+    addPhotoLead: "Choose a PNG, JPEG, or WebP, or paste an image URL.",
+    photoLead:
+      "Place a photo pin or drop a PNG, JPEG, or WebP on the radar ({max} MB max). Files stay on this machine.",
+    photoDescription: "Photo description",
+    photoDescriptionHint:
+      "Where the utility lands and how to throw it. The filename can stay generic.",
+    photoDescriptionPlaceholder: "Stand, aim, and throw…",
+    cancel: "Cancel",
+    delete: "Delete",
+    close: "Close",
+    removePhoto: "Remove {name}",
+  },
 } satisfies ChromeMessages;
 
 export const pl = {
@@ -51,6 +89,26 @@ export const pl = {
     cone: "Cone",
     heatmap: "Heat",
     summary: "Summary",
+  },
+  playbook: {
+    images: "Zdjęcia",
+    addPlaybookImage: "Dodaj zdjęcie do playbooka",
+    imageUrl: "URL zdjęcia",
+    imageUrlPlaceholder: "https://i.imgur.com/…",
+    add: "Dodaj",
+    adding: "Dodawanie…",
+    addPhoto: "Dodaj zdjęcie",
+    addPhotoLead: "Wybierz PNG, JPEG lub WebP albo wklej URL zdjęcia.",
+    photoLead:
+      "Postaw pinezkę zdjęcia albo upuść PNG, JPEG lub WebP na radar (maks. {max} MB). Pliki zostają na tym komputerze.",
+    photoDescription: "Opis zdjęcia",
+    photoDescriptionHint:
+      "Skąd i dokąd leci granat oraz jak go rzucić. Nazwa pliku może zostać dowolna.",
+    photoDescriptionPlaceholder: "Ustawienie, celownik i rzut…",
+    cancel: "Anuluj",
+    delete: "Usuń",
+    close: "Zamknij",
+    removePhoto: "Usuń {name}",
   },
 } satisfies ChromeMessages;
 
