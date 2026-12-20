@@ -633,6 +633,16 @@ button.home-card {
   background: #12171d;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
+/* HomeModal puts padding on the head/body. Other dialogs still paint title and
+   fields directly on the card, so they keep the original inset. */
+.home-modal-card:not(:has(> .home-modal-head)) {
+  padding: 1.25rem 1.35rem 1.1rem;
+}
+.home-modal-card:not(:has(> .home-modal-head)) > h2 {
+  margin: 0 0 0.55rem;
+  font-size: var(--page-section-size);
+  font-weight: 650;
+}
 .home-modal-head {
   display: flex;
   align-items: center;
@@ -1710,6 +1720,25 @@ a.ghost {
   gap: 0.5rem;
   justify-content: flex-end;
 }
+.home-modal-actions button:not(.ghost):not(.danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.home-modal-actions button:not(.ghost):not(.danger):disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .playbook-pdf-export-actions {
   flex-wrap: wrap;
 }
@@ -2057,12 +2086,12 @@ a.ghost {
   font-size: 0.78rem;
   color: var(--text-muted);
 }
-.playbook-field select,
 .playbook-field input[type="file"] {
   padding: 0.3rem;
   font-size: 0.8rem;
 }
 .playbook-field input,
+.playbook-field select,
 .playbook-field textarea,
 .playbook-create input {
   width: 100%;
