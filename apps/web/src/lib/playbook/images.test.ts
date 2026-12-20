@@ -25,6 +25,7 @@ import {
   readPlaybookImageUrl,
   removeImage,
   setImageDescription,
+  setImageTitle,
   sniffPlaybookImageMime,
 } from "./images";
 import type { PlaybookImage } from "./types";
@@ -291,7 +292,7 @@ describe("readPlaybookImageUrl", () => {
 });
 
 describe("playbook image description", () => {
-  it("uses the first description line as the primary label", () => {
+  it("uses the title, then the first description line, then the filename", () => {
     expect(playbookImagePrimaryLabel(still())).toBe("lineup.png");
     expect(
       playbookImagePrimaryLabel(
@@ -299,6 +300,15 @@ describe("playbook image description", () => {
       ),
     ).toBe("Window smoke from T spawn");
     expect(playbookImagePrimaryLabel(still({ description: "   " }))).toBe("lineup.png");
+    expect(
+      playbookImagePrimaryLabel(
+        still({
+          title: "Window smoke",
+          description: "Stand at T spawn\nJumpthrow on the antenna",
+        }),
+      ),
+    ).toBe("Window smoke");
+    expect(playbookImagePrimaryLabel(still({ title: "   " }))).toBe("lineup.png");
   });
 
   it("stores a multi-line description and drops a blank one", () => {
@@ -317,5 +327,23 @@ describe("playbook image description", () => {
       still({ id: "i2", name: "new.png", description: "Jumpthrow." }),
     ]);
     expect(describeNewImages(previous, [...previous, added], "  ")).toEqual([...previous, added]);
+    expect(describeNewImages(previous, [...previous, added], "Jumpthrow.", "Window smoke")).toEqual(
+      [
+        still(),
+        still({
+          id: "i2",
+          name: "new.png",
+          title: "Window smoke",
+          description: "Jumpthrow.",
+        }),
+      ],
+    );
+  });
+
+  it("stores a photo title and drops a blank one", () => {
+    expect(setImageTitle([still()], "i1", "  Window smoke  ")).toEqual([
+      still({ title: "Window smoke" }),
+    ]);
+    expect(setImageTitle([still({ title: "old" })], "i1", "  ")).toEqual([still()]);
   });
 });

@@ -157,6 +157,36 @@ describe("playbookReport", () => {
     ]);
   });
 
+  it("keeps a photo title on the report and omits a blank one", () => {
+    let book = newPlaybook("de_mirage", "Lineups");
+    const page = book.pages[0]!;
+    book = setPageImages(book, page.id, [
+      {
+        id: "img-1",
+        name: "IMG_4021.png",
+        mime: "image/png",
+        x: 4,
+        y: 5,
+        title: "Window smoke",
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      },
+      { id: "img-2", name: "plain.png", mime: "image/png", x: 6, y: 7, title: "  " },
+    ]);
+    expect(playbookReport(book, EXPORTED_AT).pages[0]?.photos).toEqual([
+      {
+        id: "img-1",
+        name: "IMG_4021.png",
+        mime: "image/png",
+        x: 4,
+        y: 5,
+        floor: "upper",
+        title: "Window smoke",
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      },
+      { id: "img-2", name: "plain.png", mime: "image/png", x: 6, y: 7, floor: "upper" },
+    ]);
+  });
+
   it("keeps a photo description on the report and omits a blank one", () => {
     let book = newPlaybook("de_mirage", "Lineups");
     const page = book.pages[0]!;

@@ -85,24 +85,62 @@ export function removeImage(images: readonly PlaybookImage[], id: string): Playb
   return images.filter((image) => image.id !== id);
 }
 
-/** First caption line when present; otherwise the stored filename. */
+/** Title when present; otherwise the first caption line; otherwise the filename. */
 export function playbookImagePrimaryLabel(image: PlaybookImage): string {
+  const title = image.title?.trim() ?? "";
+  if (title !== "") return title;
   const description = image.description?.trim() ?? "";
   if (description === "") return image.name;
   const first = description.split(/\r?\n/).find((line) => line.trim() !== "");
   return first?.trim() || image.name;
 }
 
-/** Attach a caption to photos that were not in `previous` (add / paste / drop). */
+function optionalCaption(value: string): string | undefined {
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+function withOptionalField(
+  image: PlaybookImage,
+  key: "title" | "description",
+  value: string,
+): PlaybookImage {
+  const next = { ...image };
+  const trimmed = optionalCaption(value);
+  if (trimmed) next[key] = trimmed;
+  else delete next[key];
+  return next;
+}
+
+/** Attach a title / caption to photos that were not in `previous` (add / paste / drop). */
 export function describeNewImages(
   previous: readonly PlaybookImage[],
   next: readonly PlaybookImage[],
   description: string,
+  title = "",
 ): PlaybookImage[] {
-  const trimmed = description.trim();
-  if (trimmed === "") return [...next];
+  const nextTitle = optionalCaption(title);
+  const nextDescription = optionalCaption(description);
+  if (!nextTitle && !nextDescription) return [...next];
   const known = new Set(previous.map((image) => image.id));
-  return next.map((image) => (known.has(image.id) ? image : { ...image, description: trimmed }));
+  return next.map((image) => {
+    if (known.has(image.id)) return image;
+    return {
+      ...image,
+      ...(nextTitle ? { title: nextTitle } : {}),
+      ...(nextDescription ? { description: nextDescription } : {}),
+    };
+  });
+}
+
+export function setImageTitle(
+  images: readonly PlaybookImage[],
+  id: string,
+  title: string,
+): PlaybookImage[] {
+  return images.map((image) =>
+    image.id === id ? withOptionalField(image, "title", title) : image,
+  );
 }
 
 export function setImageDescription(
@@ -110,16 +148,9 @@ export function setImageDescription(
   id: string,
   description: string,
 ): PlaybookImage[] {
-  const trimmed = description.trim();
-  return images.map((image) => {
-    if (image.id !== id) return image;
-    if (trimmed === "") {
-      const next = { ...image };
-      delete next.description;
-      return next;
-    }
-    return { ...image, description: trimmed };
-  });
+  return images.map((image) =>
+    image.id === id ? withOptionalField(image, "description", description) : image,
+  );
 }
 
 /** 1-based index when a floor has more than one photo; otherwise omit. */

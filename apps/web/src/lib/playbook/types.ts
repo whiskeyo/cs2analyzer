@@ -31,6 +31,8 @@ export interface PlaybookImage {
   /** World XY of the photo pin — same space as tokens / YouTube pins. */
   x: number;
   y: number;
+  /** Optional short heading. Filename stays on `name` when this is set. */
+  title?: string;
   /** Optional multi-line caption. Filename stays on `name` when this is set. */
   description?: string;
 }

@@ -29,6 +29,7 @@ export interface PlaybookReportPhoto {
   x: number;
   y: number;
   floor: PlaybookFloorLayer;
+  title?: string;
   description?: string;
 }
 
@@ -127,6 +128,7 @@ export function playbookReportClipLine(clip: PlaybookReportClip): string {
 }
 
 function photoFromImage(image: PlaybookImage, floor: PlaybookFloorLayer): PlaybookReportPhoto {
+  const title = image.title?.trim() ?? "";
   const description = image.description?.trim() ?? "";
   return {
     id: image.id,
@@ -135,6 +137,7 @@ function photoFromImage(image: PlaybookImage, floor: PlaybookFloorLayer): Playbo
     x: image.x,
     y: image.y,
     floor,
+    ...(title === "" ? {} : { title }),
     ...(description === "" ? {} : { description }),
   };
 }

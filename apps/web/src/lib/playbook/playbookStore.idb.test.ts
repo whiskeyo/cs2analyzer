@@ -112,6 +112,50 @@ describe("playbookStore indexedDB", () => {
     expect(loaded?.title).toBe("Legacy");
   });
 
+  it("loads a photo without a title and keeps a saved title plus caption", async () => {
+    let book = newPlaybook("de_mirage", "Lineups");
+    const pageId = book.pages[0]!.id;
+    book = setPageImages(book, pageId, [
+      { id: "legacy", name: "old.png", mime: "image/png", x: 1, y: 2 },
+    ]);
+    const db = await openCs2Db();
+    try {
+      const tx = db.transaction(PLAYBOOK_STORE, "readwrite");
+      await requestOf(tx.objectStore(PLAYBOOK_STORE).put(book));
+    } finally {
+      db.close();
+    }
+    expect((await loadPlaybook(book.key))?.pages[0]?.images[0]).toEqual({
+      id: "legacy",
+      name: "old.png",
+      mime: "image/png",
+      x: 1,
+      y: 2,
+    });
+
+    book = setPageImages(book, pageId, [
+      {
+        id: "titled",
+        name: "IMG_4021.png",
+        mime: "image/png",
+        x: 3,
+        y: 4,
+        title: "Window smoke",
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      },
+    ]);
+    await savePlaybook(book);
+    expect((await loadPlaybook(book.key))?.pages[0]?.images[0]).toEqual({
+      id: "titled",
+      name: "IMG_4021.png",
+      mime: "image/png",
+      x: 3,
+      y: 4,
+      title: "Window smoke",
+      description: "Stand at T spawn.\nJumpthrow the window smoke.",
+    });
+  });
+
   it("loads a photo without a description and keeps a saved caption", async () => {
     let book = newPlaybook("de_mirage", "Lineups");
     const pageId = book.pages[0]!.id;
