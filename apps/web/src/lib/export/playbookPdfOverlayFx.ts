@@ -112,7 +112,7 @@ export function paintRadarFx(painter: PlaybookPdfPainter, fx: NoteRadarFx, note:
         ink.color,
         px(painter, death.line.lineWidth),
         death.line.alpha,
-        KILL_DASH,
+        KILL_DASH.map((dash) => px(painter, dash)),
       );
       playbookPdfFillCircle(
         painter.page,
