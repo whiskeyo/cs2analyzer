@@ -7,6 +7,7 @@ import {
 import type { PlaybookPage } from "@/lib/playbook/types";
 import type { NadeIcons } from "@/lib/radar/draw";
 import { radarUrl } from "@/lib/radar/maps";
+import { paintMapImage } from "@/lib/radar/staticMapPaint";
 import type { GrenadeKind, MapCalibration } from "@/lib/replay/replayTypes";
 import { publicUrl } from "@/lib/shared/publicUrl";
 import { weaponIconSrc } from "@/lib/weapons/weapons";
@@ -67,6 +68,18 @@ export function paintPlaybookSnapshot(
   );
 }
 
+/** PDF still background: radar art only. Overlays are drawn as PDF vectors. */
+export function paintPlaybookMapSnapshot(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  cal: MapCalibration | undefined,
+  img: HTMLImageElement | null | undefined,
+  radarGray: number = DEFAULT_RADAR_GRAY,
+): void {
+  ctx.clearRect(0, 0, size, size);
+  paintMapImage(ctx, size, size, SNAPSHOT_VIEW, img, cal, radarGray);
+}
+
 export function encodeCanvasPng(canvas: Pick<HTMLCanvasElement, "toBlob">): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -124,12 +137,14 @@ export async function snapshotPlaybookPagePng(
   size = PLAYBOOK_PDF_RADAR_SIZE,
   radarGray: number = DEFAULT_RADAR_GRAY,
 ): Promise<Uint8Array | null> {
+  void page;
+  void icons;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  paintPlaybookSnapshot(ctx, size, page, cal, img, icons, radarGray);
+  paintPlaybookMapSnapshot(ctx, size, cal, img, radarGray);
   try {
     return await encodeCanvasPng(canvas);
   } catch {

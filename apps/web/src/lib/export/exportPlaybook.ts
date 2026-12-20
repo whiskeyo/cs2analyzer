@@ -1,5 +1,4 @@
 import { playbookPageOnFloor, type PlaybookFloorLayer } from "@/lib/playbook/pages";
-import type { PlaybookPaintIcons } from "@/lib/playbook/paint";
 import { loadPlaybookImageBlobs } from "@/lib/playbook/playbookImageStore";
 import type { Playbook } from "@/lib/playbook/types";
 import type { MapCalibration } from "@/lib/replay/replayTypes";
@@ -14,22 +13,17 @@ import {
   type PlaybookPdfSnapshots,
 } from "./pdfDocument";
 import { playbookPdfFilename, playbookReport } from "./playbookReport";
-import {
-  loadPlaybookSnapshotIcons,
-  loadPlaybookSnapshotImage,
-  snapshotPlaybookPagePng,
-} from "./playbookSnapshot";
+import { loadPlaybookSnapshotImage, snapshotPlaybookPagePng } from "./playbookSnapshot";
 
 async function snapshotFloor(
   page: Playbook["pages"][number],
   cal: MapCalibration | undefined,
   layer: PlaybookFloorLayer,
-  icons: PlaybookPaintIcons,
   radarGray: number,
 ): Promise<Uint8Array | null> {
   const view = playbookPageOnFloor(page, layer);
   const img = await loadPlaybookSnapshotImage(view, cal);
-  return snapshotPlaybookPagePng(view, cal, img, icons, undefined, radarGray);
+  return snapshotPlaybookPagePng(view, cal, img, undefined, undefined, radarGray);
 }
 
 export async function snapshotPlaybookPages(
@@ -39,11 +33,10 @@ export async function snapshotPlaybookPages(
 ): Promise<PlaybookPdfSnapshots> {
   const snapshots: Record<string, PlaybookPageStills> = {};
   const floors: PlaybookFloorLayer[] = cal?.lower_radar ? ["upper", "lower"] : ["upper"];
-  const icons = await loadPlaybookSnapshotIcons();
   for (const page of book.pages) {
     const stills: { upper?: Uint8Array; lower?: Uint8Array } = {};
     for (const layer of floors) {
-      const png = await snapshotFloor(page, cal, layer, icons, radarGray);
+      const png = await snapshotFloor(page, cal, layer, radarGray);
       if (!png) continue;
       if (layer === "lower") stills.lower = png;
       else stills.upper = png;

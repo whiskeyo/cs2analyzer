@@ -67,10 +67,7 @@ describe("snapshotPlaybookPages", () => {
       expect.anything(),
       UNIT_CALIBRATION,
       { src: "/maps/test.png" },
-      {
-        c4: { src: "/weapons/c4.svg" },
-        nades: { smoke: { src: "/weapons/smokegrenade.svg" } },
-      },
+      undefined,
       undefined,
       DEFAULT_RADAR_GRAY,
     );
@@ -89,7 +86,7 @@ describe("snapshotPlaybookPages", () => {
       expect.anything(),
       UNIT_CALIBRATION,
       null,
-      { c4: null, nades: {} },
+      undefined,
       undefined,
       RADAR_GRAY_MIN,
     );
@@ -215,7 +212,7 @@ describe("downloadPlaybookPdf", () => {
       expect.anything(),
       UNIT_CALIBRATION,
       null,
-      { c4: null, nades: {} },
+      undefined,
       undefined,
       RADAR_GRAY_MIN,
     );

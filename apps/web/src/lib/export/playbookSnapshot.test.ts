@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NADE_WEAPON } from "@/lib/match/roundEvents";
 import { emptyNote } from "@/lib/notes/note";
 import { newPage, playbookPageOnFloor } from "@/lib/playbook/pages";
@@ -15,6 +15,7 @@ import {
   loadHtmlImage,
   loadPlaybookSnapshotIcons,
   loadPlaybookSnapshotImage,
+  paintPlaybookMapSnapshot,
   paintPlaybookSnapshot,
   playbookSnapshotRadarFile,
   playbookSnapshotRadarUrl,
@@ -22,6 +23,7 @@ import {
 } from "./playbookSnapshot";
 
 const paintPlaybookBoard = vi.hoisted(() => vi.fn());
+const paintMapImage = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/playbook/paint", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/playbook/paint")>();
@@ -29,6 +31,19 @@ vi.mock("@/lib/playbook/paint", async (importOriginal) => {
     ...actual,
     paintPlaybookBoard,
   };
+});
+
+vi.mock("@/lib/radar/staticMapPaint", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/radar/staticMapPaint")>();
+  return {
+    ...actual,
+    paintMapImage,
+  };
+});
+
+beforeEach(() => {
+  paintPlaybookBoard.mockClear();
+  paintMapImage.mockClear();
 });
 
 describe("playbookSnapshotRadarFile", () => {
@@ -228,6 +243,25 @@ describe("paintPlaybookSnapshot", () => {
   });
 });
 
+describe("paintPlaybookMapSnapshot", () => {
+  it("paints only the radar art so PDF overlays can stay vectors", () => {
+    const ctx = createMockCanvas();
+    const img = { complete: true, naturalWidth: 1024 } as HTMLImageElement;
+    paintPlaybookMapSnapshot(ctx, 240, UNIT_CALIBRATION, img, RADAR_GRAY_MIN);
+    expect(ctx.clearRect).toHaveBeenCalledWith(0, 0, 240, 240);
+    expect(paintMapImage).toHaveBeenCalledWith(
+      ctx,
+      240,
+      240,
+      { scale: 1, ox: 0, oy: 0 },
+      img,
+      UNIT_CALIBRATION,
+      RADAR_GRAY_MIN,
+    );
+    expect(paintPlaybookBoard).not.toHaveBeenCalled();
+  });
+});
+
 describe("encodeCanvasPng", () => {
   it("reads PNG bytes from toBlob", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
@@ -366,6 +400,8 @@ describe("snapshotPlaybookPagePng", () => {
     expect(canvas.width).toBe(PLAYBOOK_PDF_RADAR_SIZE);
     expect(canvas.height).toBe(PLAYBOOK_PDF_RADAR_SIZE);
     expect(bytes).toEqual(new Uint8Array([9, 8]));
+    expect(paintPlaybookBoard).not.toHaveBeenCalled();
+    expect(paintMapImage).toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 });

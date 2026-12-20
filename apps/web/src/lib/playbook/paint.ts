@@ -67,15 +67,16 @@ export const PLAYBOOK_NADE_BOUNCE_DOT_MAX = 6;
 
 /** Screen-space inset so the pawn legend sits off the map art. */
 export const PLAYBOOK_LEGEND_INSET = 10;
-const PLAYBOOK_LEGEND_PAD_X = 10;
-const PLAYBOOK_LEGEND_PAD_Y = 8;
-const PLAYBOOK_LEGEND_ROW = 18;
-const PLAYBOOK_LEGEND_SWATCH = 8;
-const PLAYBOOK_LEGEND_GAP = 8;
-const PLAYBOOK_LEGEND_FONT = "11px ui-sans-serif, system-ui";
-const PLAYBOOK_LEGEND_BG = "#10161ce6";
-const PLAYBOOK_LEGEND_BORDER = "#2a3540";
-const PLAYBOOK_LEGEND_TEXT = "#e8eef4";
+export const PLAYBOOK_LEGEND_PAD_X = 10;
+export const PLAYBOOK_LEGEND_PAD_Y = 8;
+export const PLAYBOOK_LEGEND_ROW = 18;
+export const PLAYBOOK_LEGEND_SWATCH = 8;
+export const PLAYBOOK_LEGEND_GAP = 8;
+export const PLAYBOOK_LEGEND_FONT_SIZE = 11;
+const PLAYBOOK_LEGEND_FONT = `${PLAYBOOK_LEGEND_FONT_SIZE}px ui-sans-serif, system-ui`;
+export const PLAYBOOK_LEGEND_BG = "#10161ce6";
+export const PLAYBOOK_LEGEND_BORDER = "#2a3540";
+export const PLAYBOOK_LEGEND_TEXT = "#e8eef4";
 
 /** Colour → name rows in a corner; PDF / offscreen stills only (live board uses HTML). */
 export function paintPawnLegend(
