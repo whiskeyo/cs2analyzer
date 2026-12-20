@@ -211,10 +211,12 @@ export function paintRadarFxTop(painter: PlaybookPdfPainter, fx: NoteRadarFx): v
         y: s.y + Math.sin(a) * fx.cone.radius,
       });
     }
+    const coneInk = playbookPdfParseColor(fx.cone.color);
     playbookPdfFillPolygon(
       painter.page,
       pts.map((pt) => pageOf(painter, pt)),
-      playbookPdfParseColor(fx.cone.color).color,
+      coneInk.color,
+      coneInk.alpha,
     );
   }
   for (const hit of fx.hits) {
