@@ -177,4 +177,59 @@ describe("PlaybookImages", () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith(PLAYBOOK_IMAGE_TYPE_ERROR));
     expect(onCancelPin).not.toHaveBeenCalled();
   });
+
+  it("lets the add modal take a multi-line description and stores it on the new photo", async () => {
+    const onImages = vi.fn();
+    ingestPlaybookImages.mockResolvedValue({
+      images: [still({ id: "i2", x: 40, y: 50 })],
+      error: null,
+    });
+    renderImages({
+      pendingPin: { x: 40, y: 50 },
+      onImages,
+    });
+    const caption = screen.getByRole("textbox", { name: "Photo description" });
+    fireEvent.change(caption, {
+      target: { value: "Stand at T spawn.\nJumpthrow the window smoke." },
+    });
+    const file = new File([new Uint8Array(8)], "IMG_4021.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Add playbook image"), { target: { files: [file] } });
+    await waitFor(() => expect(onImages).toHaveBeenCalled());
+    expect(onImages).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: "i2",
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      }),
+    ]);
+  });
+
+  it("shows the description as the list label and edits it in the preview", async () => {
+    const onImages = vi.fn();
+    const described = still({
+      description: "Window smoke from T spawn\nJumpthrow on the antenna",
+    });
+    const { rerender } = renderImages({ images: [described], onImages, openId: null });
+    expect(screen.getByRole("button", { name: "Window smoke from T spawn" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "lineup.png" })).not.toBeInTheDocument();
+
+    rerender(
+      <PlaybookImages
+        images={[described]}
+        openId="i1"
+        error={null}
+        pendingPin={null}
+        onImages={onImages}
+        onOpen={vi.fn()}
+        onError={vi.fn()}
+        onCancelPin={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Window smoke from T spawn" })).toBeInTheDocument();
+    const editor = screen.getByRole("textbox", { name: "Photo description" });
+    expect(editor).toHaveValue("Window smoke from T spawn\nJumpthrow on the antenna");
+    fireEvent.change(editor, { target: { value: "Stand closer to the box." } });
+    expect(onImages).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "i1", description: "Stand closer to the box." }),
+    ]);
+  });
 });

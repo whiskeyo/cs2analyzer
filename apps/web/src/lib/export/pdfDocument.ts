@@ -1,4 +1,4 @@
-import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
+import type { PDFImage, PDFPage } from "pdf-lib";
 import type { PlaybookFloorLayer } from "@/lib/playbook/pages";
 import type { MapCalibration } from "@/lib/replay/replayTypes";
 import { DEFAULT_PDF_THEME, type PdfTheme } from "@/lib/settings/userSettings";
@@ -16,12 +16,8 @@ import {
   PLAYBOOK_PDF_LIGHT_MUTED,
   PLAYBOOK_PDF_LIGHT_PAGE_BG,
   PLAYBOOK_PDF_LINE_GAP,
-  PLAYBOOK_PDF_MARGIN,
   PLAYBOOK_PDF_MUTED,
   PLAYBOOK_PDF_PAGE_BG,
-  PLAYBOOK_PDF_PHOTO_BACK,
-  PLAYBOOK_PDF_PHOTO_BACK_ARROW_SIZE,
-  PLAYBOOK_PDF_PHOTO_MAX_HEIGHT,
   PLAYBOOK_PDF_SECTION_GAP,
   PLAYBOOK_PDF_SMALL_SIZE,
   PLAYBOOK_PDF_TITLE_SIZE,
@@ -35,11 +31,19 @@ import {
   type PlaybookPdfPhotos,
   type PlaybookPdfSnapshots,
 } from "./playbookPdfEmbed";
-import {
-  drawPlaybookPdfPhotoBackArrow,
-  playbookPdfPhotoBackPlacement,
-} from "./playbookPdfPhotoBack";
 import { wirePlaybookPdfVideoPins } from "./playbookPdfClips";
+import {
+  centerOnContent,
+  drawPlaybookPdfGap,
+  drawPlaybookPdfLines,
+  ensurePlaybookPdfSpace,
+  makePlaybookPdfLayout,
+  playbookPdfLineHeight,
+  type PlaybookPdfFonts,
+  type PlaybookPdfPalette,
+  type PlaybookPdfWriter,
+} from "./playbookPdfLayout";
+import { drawPlaybookPdfPhotos, type PlaybookPdfPhotoNav } from "./playbookPdfPhotos";
 import { playbookPdfPinHit } from "./playbookPdfPins";
 import {
   playbookReportClipLine,
@@ -51,6 +55,7 @@ import {
 import { pdfSafeText, wrapPdfText } from "./pdfText";
 
 export { pdfSafeText, wrapPdfText } from "./pdfText";
+export { centerOnContent } from "./playbookPdfLayout";
 export type {
   PlaybookPageStills,
   PlaybookPdfPhotos,
@@ -66,10 +71,7 @@ interface PdfLib {
   degrees: (typeof import("pdf-lib"))["degrees"];
 }
 
-interface DocFonts {
-  regular: PDFFont;
-  bold: PDFFont;
-}
+type DocFonts = PlaybookPdfFonts;
 
 interface TocHit {
   pageId: string;
@@ -80,21 +82,7 @@ interface TocHit {
   height: number;
 }
 
-interface Palette {
-  bg: RGB;
-  ink: RGB;
-  muted: RGB;
-}
-
-interface Layout {
-  width: number;
-  height: number;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-  contentWidth: number;
-}
+type Palette = PlaybookPdfPalette;
 
 interface StillPlacement {
   floor: PlaybookFloorLayer;
@@ -105,46 +93,14 @@ interface StillPlacement {
   height: number;
 }
 
-interface PhotoDest {
-  page: PDFPage;
-  y: number;
-}
+type Writer = PlaybookPdfWriter;
+type PhotoNav = PlaybookPdfPhotoNav;
 
-interface PhotoNav {
-  dests: Map<string, PhotoDest>;
-  backHits: PdfLinkHit[];
-}
-
-interface Writer {
-  page: PDFPage;
-  y: number;
-  fonts: DocFonts;
-  colors: Palette;
-  layout: Layout;
-  footer: string;
-  footerUri: string;
-  PDFString: PdfLib["PDFString"];
-  degrees: PdfLib["degrees"];
-  addPage: () => PDFPage;
-}
-
-function lineHeight(size: number): number {
-  return size + PLAYBOOK_PDF_LINE_GAP;
-}
-
-function makeLayout(width: number, height: number): Layout {
-  const left = PLAYBOOK_PDF_MARGIN;
-  const right = width - PLAYBOOK_PDF_MARGIN;
-  return {
-    width,
-    height,
-    left,
-    right,
-    top: height - PLAYBOOK_PDF_MARGIN,
-    bottom: PLAYBOOK_PDF_MARGIN,
-    contentWidth: right - left,
-  };
-}
+const lineHeight = playbookPdfLineHeight;
+const makeLayout = makePlaybookPdfLayout;
+const ensureSpace = ensurePlaybookPdfSpace;
+const drawLines = drawPlaybookPdfLines;
+const drawGap = drawPlaybookPdfGap;
 
 function themePalette(theme: PdfTheme, rgb: PdfLib["rgb"]): Palette {
   if (theme === "light") {
@@ -201,33 +157,6 @@ function paintPageChrome(writer: Writer, page: PDFPage): void {
     color: writer.colors.bg,
   });
   paintFooter(writer, page);
-}
-
-function ensureSpace(writer: Writer, needed: number): void {
-  if (writer.y - needed >= writer.layout.bottom) return;
-  writer.page = writer.addPage();
-  writer.y = writer.layout.top;
-}
-
-function drawLines(writer: Writer, lines: string[], size: number, font: PDFFont, color: RGB): void {
-  const height = lineHeight(size);
-  for (const line of lines) {
-    ensureSpace(writer, height);
-    if (line !== "") {
-      writer.page.drawText(line, {
-        x: writer.layout.left,
-        y: writer.y - size,
-        size,
-        font,
-        color,
-      });
-    }
-    writer.y -= height;
-  }
-}
-
-function drawGap(writer: Writer, gap = PLAYBOOK_PDF_SECTION_GAP): void {
-  writer.y -= gap;
 }
 
 function drawCover(writer: Writer, report: PlaybookReport): TocHit[] {
@@ -299,10 +228,6 @@ export function playbookRadarMaxSize(
   const gaps = Math.max(0, floorCount - 1) * PLAYBOOK_PDF_FLOOR_GAP;
   const imgBudget = Math.max(0, pageBudget - labels - gaps - PLAYBOOK_PDF_SECTION_GAP);
   return { maxW: contentWidth, maxH: imgBudget / floorCount };
-}
-
-export function centerOnContent(left: number, contentWidth: number, width: number): number {
-  return left + (contentWidth - width) / 2;
 }
 
 function radarPageBudget(writer: Writer): number {
@@ -435,70 +360,6 @@ function drawClips(writer: Writer, clips: readonly PlaybookReportClip[]): void {
   }
 }
 
-function drawPhotos(
-  writer: Writer,
-  photos: readonly PlaybookReportPhoto[],
-  embedded: ReadonlyMap<string, PDFImage>,
-): PhotoNav {
-  const dests = new Map<string, PhotoDest>();
-  const backHits: PdfLinkHit[] = [];
-  const backSize = PLAYBOOK_PDF_SMALL_SIZE;
-  const backLabel = PLAYBOOK_PDF_PHOTO_BACK;
-  for (const photo of photos) {
-    const image = embedded.get(photo.id);
-    if (!image) continue;
-    const dims = image.scaleToFit(writer.layout.contentWidth, PLAYBOOK_PDF_PHOTO_MAX_HEIGHT);
-    const caption = wrapPdfText(
-      writer.fonts.regular,
-      photo.name,
-      PLAYBOOK_PDF_SMALL_SIZE,
-      writer.layout.contentWidth,
-    );
-    const captionH = Math.max(caption.length, 1) * lineHeight(PLAYBOOK_PDF_SMALL_SIZE);
-    ensureSpace(writer, captionH + dims.height + PLAYBOOK_PDF_LINE_GAP);
-    dests.set(photo.id, { page: writer.page, y: writer.y });
-    drawLines(writer, caption, PLAYBOOK_PDF_SMALL_SIZE, writer.fonts.regular, writer.colors.muted);
-    const photoY = writer.y - dims.height;
-    writer.page.drawImage(image, {
-      x: centerOnContent(writer.layout.left, writer.layout.contentWidth, dims.width),
-      y: photoY,
-      width: dims.width,
-      height: dims.height,
-    });
-    writer.y -= dims.height;
-    const labelWidth = writer.fonts.regular.widthOfTextAtSize(backLabel, backSize);
-    const back = playbookPdfPhotoBackPlacement(
-      { y: photoY, height: dims.height },
-      labelWidth,
-      backSize,
-    );
-    writer.page.drawText(backLabel, {
-      x: back.textX,
-      y: back.textY,
-      size: backSize,
-      font: writer.fonts.regular,
-      color: writer.colors.muted,
-      rotate: writer.degrees(90),
-    });
-    drawPlaybookPdfPhotoBackArrow(
-      writer.page,
-      back.arrowX,
-      back.arrowY,
-      PLAYBOOK_PDF_PHOTO_BACK_ARROW_SIZE,
-      writer.colors.muted,
-    );
-    backHits.push({
-      page: writer.page,
-      x: back.x,
-      y: back.y,
-      width: back.width,
-      height: back.height,
-    });
-    drawGap(writer, PLAYBOOK_PDF_LINE_GAP);
-  }
-  return { dests, backHits };
-}
-
 function wirePhotoLinks(
   stratDest: PDFPage,
   pinHits: readonly (PdfLinkHit & { photoId: string })[],
@@ -567,7 +428,7 @@ function drawStrat(
     );
     drawGap(writer, 8);
   }
-  const photoNav = drawPhotos(writer, page.photos, photos);
+  const photoNav = drawPlaybookPdfPhotos(writer, page.photos, photos);
   wirePhotoLinks(dest, pinHitsOnStills(stillPlaced, page.photos, cal), photoNav);
   wirePlaybookPdfVideoPins(stillPlaced, page.clips, cal, writer.PDFString);
   drawClips(writer, page.clips);

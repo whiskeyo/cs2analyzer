@@ -79,6 +79,32 @@ describe("parsePlaybookPage", () => {
       ],
       lowerImages: [{ id: "i2", name: "lower.webp", mime: "image/webp", x: 0, y: 0 }],
     });
+    expect(
+      parsePlaybookPage({
+        id: "p10",
+        images: [
+          { id: "legacy", name: "old.png", mime: "image/png" },
+          {
+            id: "captioned",
+            name: "IMG_4021.png",
+            mime: "image/png",
+            description: "  Stand at T spawn.\nJumpthrow the window smoke.  ",
+          },
+          { id: "blank", name: "blank.png", mime: "image/png", description: "   " },
+        ],
+      })?.images,
+    ).toEqual([
+      { id: "legacy", name: "old.png", mime: "image/png", x: 0, y: 0 },
+      {
+        id: "captioned",
+        name: "IMG_4021.png",
+        mime: "image/png",
+        x: 0,
+        y: 0,
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      },
+      { id: "blank", name: "blank.png", mime: "image/png", x: 0, y: 0 },
+    ]);
     expect(parsePlaybookPage({ id: "p3", floor: "nope" })?.floor).toBe("auto");
     expect(parsePlaybookPage({ id: "  " })).toBeNull();
     expect(parsePlaybookPage(null)).toBeNull();

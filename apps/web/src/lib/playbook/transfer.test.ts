@@ -200,4 +200,59 @@ describe("exportPlaybooks / importPlaybooksFromText", () => {
     expect(restored).toBeTruthy();
     expect(new Uint8Array(await restored!.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]));
   });
+
+  it("round-trips a photo description and still imports photos without one", async () => {
+    let book = newPlaybook("de_mirage", "Lineups");
+    const pageId = book.pages[0]!.id;
+    book = setPageImages(book, pageId, [
+      {
+        id: "img-1",
+        name: "IMG_4021.png",
+        mime: "image/png",
+        x: 10,
+        y: 20,
+        description: "Stand at T spawn.\nJumpthrow the window smoke.",
+      },
+    ]);
+    await playbookStore.savePlaybook(book);
+
+    const exported = await exportPlaybooks();
+    expect(exported.ok).toBe(true);
+    const json = downloadBlob.mock.calls.at(-1)?.[2] as string;
+    expect(json).toContain("Jumpthrow the window smoke.");
+
+    await deleteAllPlaybooks();
+    expect(await importPlaybooksFromText(json)).toEqual({
+      ok: true,
+      message: "Imported 1 playbook.",
+    });
+    expect((await loadPlaybook(book.key))?.pages[0]?.images[0]?.description).toBe(
+      "Stand at T spawn.\nJumpthrow the window smoke.",
+    );
+
+    const legacy = JSON.stringify({
+      schema: PLAYBOOK_SCHEMA,
+      playbooks: [
+        {
+          ...newPlaybook("de_mirage", "Legacy stills"),
+          pages: [
+            {
+              ...newPlaybook("de_mirage", "Legacy stills").pages[0],
+              images: [{ id: "old", name: "old.png", mime: "image/png", x: 0, y: 0 }],
+            },
+          ],
+        },
+      ],
+    });
+    await deleteAllPlaybooks();
+    expect((await importPlaybooksFromText(legacy)).ok).toBe(true);
+    const loaded = (await loadAllPlaybooks())[0];
+    expect(loaded?.pages[0]?.images[0]).toEqual({
+      id: "old",
+      name: "old.png",
+      mime: "image/png",
+      x: 0,
+      y: 0,
+    });
+  });
 });

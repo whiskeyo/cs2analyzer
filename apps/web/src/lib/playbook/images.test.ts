@@ -19,9 +19,12 @@ import {
   normalizePlaybookImageMime,
   playbookImageCandidateUrls,
   playbookImageFilesFromList,
+  describeNewImages,
+  playbookImagePrimaryLabel,
   readPlaybookImageFile,
   readPlaybookImageUrl,
   removeImage,
+  setImageDescription,
   sniffPlaybookImageMime,
 } from "./images";
 import type { PlaybookImage } from "./types";
@@ -284,5 +287,35 @@ describe("readPlaybookImageUrl", () => {
       "https://i.imgur.com/abc123.jpg",
       expect.objectContaining({ headers: expect.anything() }),
     );
+  });
+});
+
+describe("playbook image description", () => {
+  it("uses the first description line as the primary label", () => {
+    expect(playbookImagePrimaryLabel(still())).toBe("lineup.png");
+    expect(
+      playbookImagePrimaryLabel(
+        still({ description: "Window smoke from T spawn\nJumpthrow on the antenna" }),
+      ),
+    ).toBe("Window smoke from T spawn");
+    expect(playbookImagePrimaryLabel(still({ description: "   " }))).toBe("lineup.png");
+  });
+
+  it("stores a multi-line description and drops a blank one", () => {
+    const images = [still()];
+    expect(setImageDescription(images, "i1", "Stand here.\nLeft click.")).toEqual([
+      still({ description: "Stand here.\nLeft click." }),
+    ]);
+    expect(setImageDescription([still({ description: "old" })], "i1", "  \n  ")).toEqual([still()]);
+  });
+
+  it("captions only the photos that were just added", () => {
+    const previous = [still()];
+    const added = still({ id: "i2", name: "new.png" });
+    expect(describeNewImages(previous, [...previous, added], "Jumpthrow.")).toEqual([
+      still(),
+      still({ id: "i2", name: "new.png", description: "Jumpthrow." }),
+    ]);
+    expect(describeNewImages(previous, [...previous, added], "  ")).toEqual([...previous, added]);
   });
 });
