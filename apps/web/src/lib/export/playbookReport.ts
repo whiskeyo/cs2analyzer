@@ -29,6 +29,7 @@ export interface PlaybookReportPhoto {
   x: number;
   y: number;
   floor: PlaybookFloorLayer;
+  description?: string;
 }
 
 export interface PlaybookReportPage {
@@ -125,6 +126,7 @@ export function playbookReportClipLine(clip: PlaybookReportClip): string {
 }
 
 function photoFromImage(image: PlaybookImage, floor: PlaybookFloorLayer): PlaybookReportPhoto {
+  const description = image.description?.trim() ?? "";
   return {
     id: image.id,
     name: image.name,
@@ -132,7 +134,14 @@ function photoFromImage(image: PlaybookImage, floor: PlaybookFloorLayer): Playbo
     x: image.x,
     y: image.y,
     floor,
+    ...(description === "" ? {} : { description }),
   };
+}
+
+/** Description when present; otherwise the stored filename. */
+export function playbookReportPhotoCaption(photo: PlaybookReportPhoto): string {
+  const description = photo.description?.trim() ?? "";
+  return description === "" ? photo.name : description;
 }
 
 /** Current floor first, then the other floor — same order a coach sees on the board. */
