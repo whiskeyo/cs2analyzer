@@ -159,11 +159,20 @@ function parsePlaybookImage(value: unknown): PlaybookImage | null {
   const mime = parseImageMime(value.mime);
   if (!id || !mime) return null;
   const name = optionalNonEmpty(value.name) ?? "image";
+  const description = parseImageDescription(value.description);
   return {
     id,
     name,
     mime,
     x: isFiniteNumber(value.x) ? value.x : 0,
     y: isFiniteNumber(value.y) ? value.y : 0,
+    ...(description ? { description } : {}),
   };
+}
+
+/** Keep interior newlines; drop a blank caption so older photos stay unchanged. */
+function parseImageDescription(value: unknown): string | undefined {
+  if (!isString(value)) return undefined;
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
 }

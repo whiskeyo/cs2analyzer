@@ -85,6 +85,43 @@ export function removeImage(images: readonly PlaybookImage[], id: string): Playb
   return images.filter((image) => image.id !== id);
 }
 
+/** First caption line when present; otherwise the stored filename. */
+export function playbookImagePrimaryLabel(image: PlaybookImage): string {
+  const description = image.description?.trim() ?? "";
+  if (description === "") return image.name;
+  const first = description.split(/\r?\n/).find((line) => line.trim() !== "");
+  return first?.trim() || image.name;
+}
+
+/** Attach a caption to photos that were not in `previous` (add / paste / drop). */
+export function describeNewImages(
+  previous: readonly PlaybookImage[],
+  next: readonly PlaybookImage[],
+  description: string,
+): PlaybookImage[] {
+  const trimmed = description.trim();
+  if (trimmed === "") return [...next];
+  const known = new Set(previous.map((image) => image.id));
+  return next.map((image) => (known.has(image.id) ? image : { ...image, description: trimmed }));
+}
+
+export function setImageDescription(
+  images: readonly PlaybookImage[],
+  id: string,
+  description: string,
+): PlaybookImage[] {
+  const trimmed = description.trim();
+  return images.map((image) => {
+    if (image.id !== id) return image;
+    if (trimmed === "") {
+      const next = { ...image };
+      delete next.description;
+      return next;
+    }
+    return { ...image, description: trimmed };
+  });
+}
+
 /** 1-based index when a floor has more than one photo; otherwise omit. */
 export function playbookImagePinIndex(images: readonly PlaybookImage[], id: string): number | null {
   if (images.length < 2) return null;
