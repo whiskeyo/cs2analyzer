@@ -119,6 +119,7 @@ describe("playbookReport", () => {
       photos: [],
     });
     expect(report.pages[0]?.note.drawings).toHaveLength(1);
+    expect(report.pages[0]?.lowerNote.drawings).toEqual([]);
     expect(report.pages[1]).toMatchObject({
       id: second.id,
       title: "Mid control",

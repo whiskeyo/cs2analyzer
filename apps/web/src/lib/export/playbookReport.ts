@@ -40,6 +40,7 @@ export interface PlaybookReportPage {
   photos: PlaybookReportPhoto[];
   floor: FloorMode;
   note: Note;
+  lowerNote: Note;
 }
 
 export interface PlaybookReport {
@@ -160,6 +161,7 @@ export function playbookReportPage(page: PlaybookPage): PlaybookReportPage {
     photos: playbookPagePhotos(page),
     floor: page.floor,
     note: page.note,
+    lowerNote: page.lowerNote,
   };
 }
 

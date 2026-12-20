@@ -44,6 +44,8 @@ import {
   type PlaybookPdfWriter,
 } from "./playbookPdfLayout";
 import { drawPlaybookPdfPhotos, type PlaybookPdfPhotoNav } from "./playbookPdfPhotos";
+import { loadPlaybookPdfIcons, type PlaybookPdfIcons } from "./playbookPdfIcons";
+import { drawPlaybookPdfOverlays } from "./playbookPdfOverlays";
 import { playbookPdfPinHit } from "./playbookPdfPins";
 import {
   playbookReportClipLine,
@@ -252,7 +254,13 @@ function drawCenteredRadar(
   return { x, y, width: dims.width, height: dims.height };
 }
 
-function drawRadars(writer: Writer, stills: EmbeddedStills | undefined): StillPlacement[] {
+function drawRadars(
+  writer: Writer,
+  stills: EmbeddedStills | undefined,
+  page: PlaybookReportPage,
+  cal: MapCalibration | undefined,
+  icons: PlaybookPdfIcons,
+): StillPlacement[] {
   if (!stills?.upper && !stills?.lower) return [];
   const floors: { image: PDFImage; label: string | null; floor: PlaybookFloorLayer }[] = [];
   if (stills.upper && stills.lower) {
@@ -311,6 +319,19 @@ function drawRadars(writer: Writer, stills: EmbeddedStills | undefined): StillPl
     }
     const rect = drawCenteredRadar(writer, floor.image, slot.maxW, slot.maxH);
     placed.push({ floor: floor.floor, page: writer.page, ...rect });
+    drawPlaybookPdfOverlays(
+      writer.page,
+      rect,
+      {
+        note: floor.floor === "lower" ? page.lowerNote : page.note,
+        photos: page.photos.filter((photo) => photo.floor === floor.floor),
+        clips: page.clips.filter((clip) => clip.floor === floor.floor),
+      },
+      cal,
+      writer.fonts.regular,
+      writer.fonts.bold,
+      icons,
+    );
     writer.y -= rect.height;
     if (index < floors.length - 1) writer.y -= PLAYBOOK_PDF_FLOOR_GAP;
   });
@@ -381,7 +402,8 @@ function drawStrat(
   page: PlaybookReportPage,
   stills: EmbeddedStills | undefined,
   photos: ReadonlyMap<string, PDFImage>,
-  cal?: MapCalibration,
+  cal: MapCalibration | undefined,
+  icons: PlaybookPdfIcons,
 ): PDFPage {
   writer.page = writer.addPage();
   const dest = writer.page;
@@ -412,7 +434,7 @@ function drawStrat(
     writer.colors.ink,
   );
   drawGap(writer, 8);
-  const stillPlaced = drawRadars(writer, stills);
+  const stillPlaced = drawRadars(writer, stills, page, cal, icons);
   if (page.body !== "") {
     drawLines(
       writer,
@@ -456,6 +478,7 @@ export async function buildPlaybookPdf(
   const layout = makeLayout(pageWidth, pageHeight);
   const images = await embedSnapshots(pdf, snapshots);
   const photos = await embedPhotos(pdf, report, photoBytes);
+  const icons = await loadPlaybookPdfIcons();
 
   const writer = {
     fonts,
@@ -477,7 +500,7 @@ export async function buildPlaybookPdf(
   const destById = new Map<string, PDFPage>();
   const outlineItems: { title: string; page: PDFPage }[] = [];
   for (const page of report.pages) {
-    const dest = drawStrat(writer, report, page, images.get(page.id), photos, cal);
+    const dest = drawStrat(writer, report, page, images.get(page.id), photos, cal, icons);
     destById.set(page.id, dest);
     outlineItems.push({ title: page.title, page: dest });
   }
