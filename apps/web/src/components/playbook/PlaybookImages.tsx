@@ -28,13 +28,17 @@ function fillCopy(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-function withImageDescription(image: PlaybookImage, description: string): PlaybookImage {
-  if (description === "") {
+function withImageField(
+  image: PlaybookImage,
+  key: "title" | "description",
+  value: string,
+): PlaybookImage {
+  if (value === "") {
     const next = { ...image };
-    delete next.description;
+    delete next[key];
     return next;
   }
-  return { ...image, description };
+  return { ...image, [key]: value };
 }
 
 export function PlaybookImages({
@@ -51,12 +55,15 @@ export function PlaybookImages({
   const inputId = useId();
   const pickerTitleId = useId();
   const viewerTitleId = useId();
+  const addTitleId = useId();
   const addDescriptionId = useId();
+  const editTitleId = useId();
   const editDescriptionId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);
+  const [addTitle, setAddTitle] = useState("");
   const [addDescription, setAddDescription] = useState("");
   const bitmaps = usePlaybookImageBitmaps(images.map((image) => image.id));
   const open = images.find((image) => image.id === openId) ?? null;
@@ -79,6 +86,7 @@ export function PlaybookImages({
       }
       if (!pendingPin) return;
       setUrl("");
+      setAddTitle("");
       setAddDescription("");
       onCancelPin();
     };
@@ -90,13 +98,14 @@ export function PlaybookImages({
     result: { images: PlaybookImage[]; error: string | null },
     closePin: boolean,
   ) => {
-    const next = describeNewImages(images, result.images, addDescription);
+    const next = describeNewImages(images, result.images, addDescription, addTitle);
     onImages(next);
     onError(result.error);
     const added = next[next.length - 1];
     if (added && added !== images[images.length - 1]) onOpen(added.id);
     if (closePin && pendingPin) {
       setUrl("");
+      setAddTitle("");
       setAddDescription("");
       onCancelPin();
     }
@@ -121,6 +130,7 @@ export function PlaybookImages({
 
   const cancelPin = () => {
     setUrl("");
+    setAddTitle("");
     setAddDescription("");
     onCancelPin();
   };
@@ -129,6 +139,26 @@ export function PlaybookImages({
     onImages(removeImage(images, id));
     if (openId === id) onOpen(null);
   };
+
+  const titleField = (
+    id: string,
+    value: string,
+    onChange: (value: string) => void,
+    disabled = false,
+  ) => (
+    <label className="playbook-field playbook-image-title" htmlFor={id}>
+      {messages.photoTitle}
+      <input
+        id={id}
+        type="text"
+        aria-label={messages.photoTitle}
+        value={value}
+        placeholder={messages.photoTitlePlaceholder}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
 
   const descriptionField = (
     id: string,
@@ -152,6 +182,7 @@ export function PlaybookImages({
 
   const addForm = (
     <div className="playbook-image-add">
+      {titleField(addTitleId, addTitle, setAddTitle, pending)}
       {descriptionField(addDescriptionId, addDescription, setAddDescription, pending)}
       <p className="playbook-lead">{messages.photoDescriptionHint}</p>
       <div className="playbook-video-add">
@@ -214,6 +245,7 @@ export function PlaybookImages({
           {images.map((image) => {
             const thumb = bitmaps.get(image.id) ?? peekPlaybookImageBitmap(image.id);
             const label = playbookImagePrimaryLabel(image);
+            const title = image.title?.trim() ?? "";
             const caption = image.description?.trim() ?? "";
             return (
               <li key={image.id} className="playbook-video">
@@ -229,12 +261,23 @@ export function PlaybookImages({
                     {thumb ? <img src={thumb.src} alt="" /> : null}
                   </span>
                   <span className="playbook-image-meta">
-                    <span className="playbook-image-caption">
-                      {caption === "" ? image.name : caption}
-                    </span>
-                    {caption === "" ? null : (
-                      <span className="playbook-image-name">{image.name}</span>
+                    {title === "" ? (
+                      <span
+                        className={
+                          caption === "" ? "playbook-image-name" : "playbook-image-caption"
+                        }
+                      >
+                        {caption === "" ? image.name : caption}
+                      </span>
+                    ) : (
+                      <span className="playbook-image-heading">{title}</span>
                     )}
+                    {title !== "" && caption !== "" ? (
+                      <span className="playbook-image-caption">{caption}</span>
+                    ) : null}
+                    {title === "" && caption !== "" ? (
+                      <span className="playbook-image-name">{image.name}</span>
+                    ) : null}
                   </span>
                 </button>
                 <button
@@ -284,14 +327,23 @@ export function PlaybookImages({
             <div className="playbook-image-frame">
               {openSrc ? <img src={openSrc} alt={openLabel} /> : null}
             </div>
-            {descriptionField(editDescriptionId, open.description ?? "", (value) => {
+            {titleField(editTitleId, open.title ?? "", (value) => {
               onImages(
                 images.map((image) =>
-                  image.id === open.id ? withImageDescription(image, value) : image,
+                  image.id === open.id ? withImageField(image, "title", value) : image,
                 ),
               );
             })}
-            {open.description?.trim() ? <p className="playbook-image-name">{open.name}</p> : null}
+            {descriptionField(editDescriptionId, open.description ?? "", (value) => {
+              onImages(
+                images.map((image) =>
+                  image.id === open.id ? withImageField(image, "description", value) : image,
+                ),
+              );
+            })}
+            {open.title?.trim() || open.description?.trim() ? (
+              <p className="playbook-image-name">{open.name}</p>
+            ) : null}
             <div className="home-modal-actions">
               <button type="button" className="ghost" onClick={() => remove(open.id)}>
                 {messages.delete}
