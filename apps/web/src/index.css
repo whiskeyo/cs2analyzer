@@ -2389,6 +2389,9 @@ input.playbook-video-title {
   max-width: 100%;
   max-height: min(70vh, 36rem);
 }
+.playbook-image-title {
+  margin-bottom: 0.65rem;
+}
 .playbook-image-description textarea {
   min-height: 5.5rem;
 }
