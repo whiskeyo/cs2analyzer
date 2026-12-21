@@ -1,8 +1,0 @@
-target
-**/.env
-apps/web/node_modules
-apps/web/dist
-apps/web/coverage
-.demos
-.git
-**/*.dem

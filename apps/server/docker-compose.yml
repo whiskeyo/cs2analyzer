@@ -20,8 +20,8 @@ services:
 
   backend:
     build:
-      context: ../..
-      dockerfile: apps/server/Dockerfile
+      context: .
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       postgres:

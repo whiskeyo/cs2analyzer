@@ -4,10 +4,10 @@ FROM rust:1.87-bookworm AS builder
 WORKDIR /src
 
 COPY Cargo.toml Cargo.lock ./
-COPY crates ./crates
-COPY apps/server ./apps/server
+COPY src ./src
+COPY migrations ./migrations
 
-RUN cargo build --release -p cs2analyzer-server --locked
+RUN cargo build --release --locked
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \

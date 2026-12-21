@@ -8,18 +8,10 @@ on:
     branches: [master, main]
     paths:
       - "apps/server/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "clippy.toml"
-      - ".dockerignore"
       - ".github/workflows/backend.yml"
   pull_request:
     paths:
       - "apps/server/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "clippy.toml"
-      - ".dockerignore"
       - ".github/workflows/backend.yml"
 
 env:
@@ -29,6 +21,9 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/server
     services:
       postgres:
         image: postgres:16-alpine
@@ -53,14 +48,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           prefix-key: backend
+          workspaces: apps/server
       - name: rustfmt
         run: cargo fmt --all -- --check
       - name: clippy
-        run: cargo clippy -p cs2analyzer-server --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
       - name: test
-        run: cargo test -p cs2analyzer-server
+        run: cargo test
       - name: docker compose config
-        working-directory: apps/server
         run: |
           docker compose --env-file .env.example -f docker-compose.yml config >/dev/null
           docker compose -f docker-compose.dev.yml config >/dev/null

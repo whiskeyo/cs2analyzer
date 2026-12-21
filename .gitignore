@@ -1,4 +1,5 @@
 /target
+apps/server/target
 **/*.rs.bk
 apps/web/node_modules
 apps/web/dist

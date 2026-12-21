@@ -4,7 +4,8 @@ Optional self-hosted API for Steam login and later shared features. The static
 web app and WASM demo parser still run entirely in the browser when no backend
 URL is configured. Demo files are not uploaded by this service.
 
-This crate is a native workspace member (`apps/server`). WASM builds stay on
+This crate is a separate Cargo workspace (`apps/server`) so the parser
+lockfile and WASM artifacts stay unchanged. WASM builds stay on
 `-p cs2analyzer-wasm` and do not compile the API.
 
 ## Local development
@@ -25,7 +26,7 @@ export PUBLIC_BASE_URL=http://localhost:8080
 export FRONTEND_ORIGIN=http://localhost:5173
 export DEV_AUTH_BYPASS=true
 
-cargo run -p cs2analyzer-server
+cargo run --manifest-path apps/server/Cargo.toml
 ```
 
 The API listens on `BIND_ADDR` (default `0.0.0.0:8080`). With
@@ -44,13 +45,12 @@ docker compose -f apps/server/docker-compose.dev.yml up --build
 
 ```bash
 export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
-cargo fmt --all -- --check
-cargo clippy -p cs2analyzer-server --all-targets -- -D warnings
-cargo test -p cs2analyzer-server
+cargo fmt --manifest-path apps/server/Cargo.toml --all -- --check
+cargo clippy --manifest-path apps/server/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path apps/server/Cargo.toml
 ```
 
-Integration tests talk to PostgreSQL and skip when `DATABASE_URL` is unset, so
-the existing workspace `cargo test` job stays green without a database.
+Integration tests talk to PostgreSQL and skip when `DATABASE_URL` is unset.
 
 Steam OpenID callback tests use a local mock of
 `openid.mode=check_authentication`.
