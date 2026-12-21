@@ -1,0 +1,97 @@
+# CS2 Analyzer backend
+
+Optional self-hosted API for Steam login and later shared features. The static
+web app and WASM demo parser still run entirely in the browser when no backend
+URL is configured. Demo files are not uploaded by this service.
+
+This crate is a native workspace member (`apps/server`). WASM builds stay on
+`-p cs2analyzer-wasm` and do not compile the API.
+
+## Local development
+
+Requirements: Rust 1.87+, PostgreSQL 16, and a copy of `.env.example`.
+
+```bash
+# from the repository root
+cp apps/server/.env.example apps/server/.env
+# edit SESSION_SECRET and DATABASE_URL
+
+# start only Postgres (or use docker-compose.dev.yml)
+docker compose -f apps/server/docker-compose.dev.yml up -d postgres
+
+export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
+export SESSION_SECRET=dev-session-secret-min-32-bytes!!
+export PUBLIC_BASE_URL=http://localhost:8080
+export FRONTEND_ORIGIN=http://localhost:5173
+export DEV_AUTH_BYPASS=true
+
+cargo run -p cs2analyzer-server
+```
+
+The API listens on `BIND_ADDR` (default `0.0.0.0:8080`). With
+`DEV_AUTH_BYPASS=true`, `POST /api/v1/auth/dev/login` creates a real session
+without talking to Steam. That flag defaults to `false` and must stay off in
+production.
+
+Frictionless Compose stack (Postgres + backend, ports on localhost, dev login
+enabled):
+
+```bash
+docker compose -f apps/server/docker-compose.dev.yml up --build
+```
+
+## Tests
+
+```bash
+export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
+cargo fmt --all -- --check
+cargo clippy -p cs2analyzer-server --all-targets -- -D warnings
+cargo test -p cs2analyzer-server
+```
+
+Integration tests talk to PostgreSQL and skip when `DATABASE_URL` is unset, so
+the existing workspace `cargo test` job stays green without a database.
+
+Steam OpenID callback tests use a local mock of
+`openid.mode=check_authentication`.
+
+## Self-hosting (Docker Compose + Cloudflare Tunnel)
+
+The production Compose file is meant for a Linux host with no public IP (for
+example a ThinkPad T480):
+
+1. Copy `apps/server/.env.example` to `apps/server/.env` and set strong
+   `POSTGRES_PASSWORD` and `SESSION_SECRET` values.
+2. Set `PUBLIC_BASE_URL=https://api.cs2analyzer.whiskeyo.pl` and
+   `FRONTEND_ORIGIN=https://cs2analyzer.whiskeyo.pl`.
+3. Leave `DEV_AUTH_BYPASS=false`.
+4. Create a Cloudflare Tunnel and put the token in `CLOUDFLARE_TUNNEL_TOKEN`.
+5. Point DNS `api.cs2analyzer.whiskeyo.pl` at that tunnel (CNAME to
+   `<tunnel-id>.cfargotunnel.com`).
+6. In the tunnel public hostname config, send traffic to `http://caddy:80`.
+
+```bash
+cd apps/server
+docker compose --env-file .env up -d --build
+docker compose --env-file .env --profile tunnel up -d
+```
+
+Caddy reverse-proxies `/api/*`, `/ws/*`, and `/healthz` to the backend, sets
+security headers, limits request bodies, and forwards WebSocket upgrades.
+Postgres data lives in the `postgres_data` volume.
+
+## Auth endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/healthz` | Readiness; checks PostgreSQL |
+| `GET` | `/api/v1/health` | Liveness |
+| `GET` | `/api/v1/auth/steam/login` | Redirect to Steam OpenID 2.0 |
+| `GET` | `/api/v1/auth/steam/callback` | Verify assertion, set session cookie |
+| `GET` | `/api/v1/auth/me` | Current user or `401` |
+| `POST` | `/api/v1/auth/logout` | Delete session and clear cookie |
+| `POST` | `/api/v1/auth/dev/login` | Dev/E2E only; omitted unless bypass is on |
+
+Session cookies are `HttpOnly; SameSite=Lax`, and `Secure` when
+`PUBLIC_BASE_URL` is `https://`. CORS allows only `FRONTEND_ORIGIN` and sends
+`Access-Control-Allow-Credentials: true`.
