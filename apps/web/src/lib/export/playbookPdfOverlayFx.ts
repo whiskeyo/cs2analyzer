@@ -112,7 +112,7 @@ export function paintRadarFx(painter: PlaybookPdfPainter, fx: NoteRadarFx, note:
         ink.color,
         px(painter, death.line.lineWidth),
         death.line.alpha,
-        KILL_DASH,
+        KILL_DASH.map((dash) => px(painter, dash)),
       );
       playbookPdfFillCircle(
         painter.page,
@@ -211,10 +211,12 @@ export function paintRadarFxTop(painter: PlaybookPdfPainter, fx: NoteRadarFx): v
         y: s.y + Math.sin(a) * fx.cone.radius,
       });
     }
+    const coneInk = playbookPdfParseColor(fx.cone.color);
     playbookPdfFillPolygon(
       painter.page,
       pts.map((pt) => pageOf(painter, pt)),
-      playbookPdfParseColor(fx.cone.color).color,
+      coneInk.color,
+      coneInk.alpha,
     );
   }
   for (const hit of fx.hits) {

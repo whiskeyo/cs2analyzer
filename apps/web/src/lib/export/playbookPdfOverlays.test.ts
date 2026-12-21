@@ -3,8 +3,10 @@ import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { emptyNote } from "@/lib/notes/note";
 import { COLOR_PRESETS } from "@/lib/notes/palettes";
+import type { NoteRadarFx } from "@/lib/notes/types";
 import { newPlaybook } from "@/lib/playbook/pages";
 import { UNIT_CALIBRATION } from "@/lib/testing/fixtures";
+import { PLAYBOOK_PDF_RADAR_SIZE } from "./constants";
 import { buildPlaybookPdf } from "./pdfDocument";
 import { playbookReport } from "./playbookReport";
 
@@ -17,6 +19,24 @@ const TINY_PNG = Uint8Array.from(
     "base64",
   ),
 );
+
+function pdfInflatedText(bytes: Uint8Array): string {
+  const raw = Buffer.from(bytes);
+  const latin1 = raw.toString("latin1");
+  const headerRe = /\/Length\s+(\d+)[\s\S]*?stream\r?\n/g;
+  const chunks: string[] = [latin1];
+  for (const match of latin1.matchAll(headerRe)) {
+    const length = Number(match[1]);
+    const start = (match.index ?? 0) + match[0].length;
+    if (!Number.isFinite(length) || start + length > raw.length) continue;
+    try {
+      chunks.push(inflateSync(raw.subarray(start, start + length)).toString("latin1"));
+    } catch {
+      // image / font stream
+    }
+  }
+  return chunks.join("\n");
+}
 
 function pdfContentStreams(bytes: Uint8Array): string {
   const raw = Buffer.from(bytes);
@@ -37,6 +57,20 @@ function pdfContentStreams(bytes: Uint8Array): string {
     }
   }
   return chunks.join("\n");
+}
+
+function emptyRadarFx(): NoteRadarFx {
+  return {
+    deaths: [],
+    opening: null,
+    tracers: [],
+    trails: [],
+    heatmap: [],
+    summary: [],
+    cone: null,
+    hits: [],
+    flashes: [],
+  };
 }
 
 function overlayBook() {
@@ -246,5 +280,67 @@ describe("playbook PDF vector overlays", () => {
     const content = pdfContentStreams(bytes);
     expect(content).toMatch(/\bW\s+n\b/);
     expect(content).toMatch(/\bS\b/);
+  });
+
+  it("fills fx.cone with translucent ExtGState opacity instead of an opaque wedge", async () => {
+    const book = newPlaybook("de_mirage", "Cone");
+    const page = book.pages[0]!;
+    page.note = {
+      ...emptyNote(),
+      radarFx: {
+        ...emptyRadarFx(),
+        cone: { x: 180, y: 780, yaw: 90, radius: 78, color: "rgba(91,159,214,0.18)" },
+      },
+    };
+    const bytes = await buildPlaybookPdf(
+      playbookReport(book, EXPORTED_AT),
+      { [page.id]: { upper: TINY_PNG } },
+      "dark",
+      {},
+      UNIT_CALIBRATION,
+    );
+    const text = pdfInflatedText(bytes);
+    expect(text).toMatch(/\/Type\s+\/ExtGState[\s\S]*\/ca\s+0\.18\b/);
+    expect(text).toMatch(/\/CA\s+0\.18\b/);
+    expect(text).toMatch(/0\.3568627450980392\s+0\.6235294117647059\s+0\.8392156862745098\s+rg/);
+  });
+
+  it("scales kill-line dashes with the radar still width", async () => {
+    const book = newPlaybook("de_mirage", "Kill dash");
+    const page = book.pages[0]!;
+    page.note = {
+      ...emptyNote(),
+      radarFx: {
+        ...emptyRadarFx(),
+        deaths: [
+          {
+            x: 200,
+            y: 800,
+            line: {
+              from: { x: 120, y: 860 },
+              to: { x: 200, y: 800 },
+              color: "#5b9fd6",
+              alpha: 0.85,
+              lineWidth: 1.6,
+            },
+          },
+        ],
+      },
+    };
+    const bytes = await buildPlaybookPdf(
+      playbookReport(book, EXPORTED_AT),
+      { [page.id]: { upper: TINY_PNG } },
+      "dark",
+      {},
+      UNIT_CALIBRATION,
+    );
+    const text = pdfInflatedText(bytes);
+    const still = text.match(/([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s+re\s+W\s+n/);
+    expect(still).not.toBeNull();
+    const scale = Number(still![3]) / PLAYBOOK_PDF_RADAR_SIZE;
+    const dash = text.match(/\[([0-9.]+)\s+([0-9.]+)\]\s+0\s+d/);
+    expect(dash).not.toBeNull();
+    expect(Number(dash![1])).toBeCloseTo(7 * scale, 5);
+    expect(Number(dash![2])).toBeCloseTo(5 * scale, 5);
   });
 });
