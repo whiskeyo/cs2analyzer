@@ -1,6 +1,7 @@
-//! Optional self-hosted API. The static WASM viewer stays offline when this
+//! Optional self-hosted API. The static WASM analyzer stays offline when this
 //! process is not configured.
 
+pub mod access;
 pub mod auth;
 pub mod config;
 pub mod constants;
@@ -8,17 +9,22 @@ pub mod cors;
 pub mod db;
 pub mod error;
 pub mod health;
+pub mod ids;
+pub mod membership;
 pub mod origin;
 pub mod request_id;
+pub mod teams;
 
 use std::sync::Arc;
 
+use axum::extract::DefaultBodyLimit;
 use axum::middleware;
 use axum::routing::{get, post};
 use axum::Router;
 use sqlx::PgPool;
 
 use crate::config::Config;
+use crate::constants::MAX_HTTP_BODY_BYTES;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -55,9 +61,12 @@ pub fn router(state: AppState) -> Router {
         api = api.route("/api/v1/auth/dev/login", post(auth::routes::dev_login));
     }
 
+    api = api.merge(teams::routes());
+
     Router::new()
         .route("/healthz", get(health::healthz))
         .merge(api)
+        .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             origin::enforce_origin,

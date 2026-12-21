@@ -10,6 +10,10 @@ pub enum AppError {
     Unauthorized,
     #[error("forbidden")]
     Forbidden,
+    #[error("not found")]
+    NotFound,
+    #[error("payload exceeds the size limit")]
+    PayloadTooLarge,
     #[error("{0}")]
     BadRequest(String),
     #[error("steam authentication failed")]
@@ -32,6 +36,8 @@ impl IntoResponse for AppError {
         let status = match &self {
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::Forbidden => StatusCode::FORBIDDEN,
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::BadRequest(_) | Self::SteamAuth => StatusCode::BAD_REQUEST,
             Self::Sqlx(_) | Self::Http(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
