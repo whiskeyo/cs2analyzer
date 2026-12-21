@@ -43,16 +43,25 @@ pub fn database_url() -> Option<String> {
 }
 
 pub async fn setup() -> Option<(axum::Router, DbLock)> {
+    setup_with(&[]).await
+}
+
+pub async fn setup_with(extra: &[(&str, &str)]) -> Option<(axum::Router, DbLock)> {
     let database_url = database_url()?;
     let lock = DbLock::acquire(&database_url).await;
-    let config = Config::from_map(|key| match key {
-        "DATABASE_URL" => Some(database_url.clone()),
-        "SESSION_SECRET" => Some(SESSION_SECRET.to_string()),
-        "PUBLIC_BASE_URL" => Some(PUBLIC_BASE_URL.to_string()),
-        "FRONTEND_ORIGIN" => Some(FRONTEND_ORIGIN.to_string()),
-        "DEV_AUTH_BYPASS" => Some("true".to_string()),
-        "BIND_ADDR" => Some("127.0.0.1:0".to_string()),
-        _ => None,
+    let config = Config::from_map(|key| {
+        if let Some((_, value)) = extra.iter().find(|(name, _)| *name == key) {
+            return Some((*value).to_string());
+        }
+        match key {
+            "DATABASE_URL" => Some(database_url.clone()),
+            "SESSION_SECRET" => Some(SESSION_SECRET.to_string()),
+            "PUBLIC_BASE_URL" => Some(PUBLIC_BASE_URL.to_string()),
+            "FRONTEND_ORIGIN" => Some(FRONTEND_ORIGIN.to_string()),
+            "DEV_AUTH_BYPASS" => Some("true".to_string()),
+            "BIND_ADDR" => Some("127.0.0.1:0".to_string()),
+            _ => None,
+        }
     })
     .expect("test config");
     let pool = connect_and_migrate(&config).await.expect("database");

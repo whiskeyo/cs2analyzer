@@ -73,3 +73,50 @@ pub const VISIBILITY_LINK: &str = "link";
 pub const ROLE_OWNER: &str = "owner";
 
 pub const ROLE_MEMBER: &str = "member";
+
+/// Compressed parsed-demo cap for one live room. Override with `MAX_ROOM_PAYLOAD_MB`.
+pub const DEFAULT_MAX_ROOM_PAYLOAD_MB: u64 = 32;
+
+/// Sum of in-RAM compressed payloads across live rooms. Override with `MAX_TOTAL_RAM_MB`.
+pub const DEFAULT_MAX_TOTAL_RAM_MB: u64 = 1024;
+
+/// Drop a live room after this many idle minutes. Override with `ROOM_IDLE_TTL_MIN`.
+pub const DEFAULT_ROOM_IDLE_TTL_MIN: u64 = 30;
+
+pub const MIN_ROOM_LIMIT_MB: u64 = 1;
+
+pub const MAX_ROOM_PAYLOAD_MB_LIMIT: u64 = 512;
+
+pub const MAX_TOTAL_RAM_MB_LIMIT: u64 = 8192;
+
+pub const MIN_ROOM_IDLE_TTL_MIN: u64 = 1;
+
+pub const MAX_ROOM_IDLE_TTL_MIN: u64 = 24 * 60;
+
+/// Optional test override (`ROOM_IDLE_TTL_MS`). Production leaves it unset.
+pub const MIN_ROOM_IDLE_TTL_MS: u64 = 50;
+
+pub const MAX_ROOM_IDLE_TTL_MS: u64 = 10 * 60 * 1000;
+
+pub const MAX_MATCH_LABEL_LEN: usize = 160;
+
+pub const MAX_PARTICIPANT_NAME_LEN: usize = 80;
+
+pub const MAX_ROOM_DRAWINGS: usize = 64;
+
+pub const MAX_ROOM_PINGS: usize = 16;
+
+/// WebSocket control messages (playback, drawings, pings). The demo payload uses HTTP.
+pub const MAX_WS_MESSAGE_BYTES: usize = 128 * 1024;
+
+pub const MAX_DRAWING_JSON_BYTES: usize = 64 * 1024;
+
+pub const MIN_PLAYBACK_SPEED: f64 = 0.25;
+
+pub const MAX_PLAYBACK_SPEED: f64 = 8.0;
+
+pub const REAPER_MIN_INTERVAL_MS: u64 = 50;
+
+pub const REAPER_MAX_INTERVAL_SECS: u64 = 30;
+
+pub const ROOM_BROADCAST_CAPACITY: usize = 64;

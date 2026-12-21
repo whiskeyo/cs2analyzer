@@ -105,3 +105,36 @@ Session cookies are `HttpOnly; SameSite=Lax`, and `Secure` when
 When `STEAM_API_KEY` is set, login stores the Steam persona name and avatar.
 If the Steam Web API request fails, the server logs a warning without the key
 and keeps any existing profile.
+
+## Live demo rooms
+
+A live room shares one already-parsed demo with other browsers. The host
+uploads the gzip-compressed parsed JSON. The server keeps those bytes in RAM
+for the life of the room and drops them when the host closes the room or the
+idle reaper evicts it. Raw `.dem` files and parsed payloads are never written
+to PostgreSQL or disk.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAX_ROOM_PAYLOAD_MB` | `32` | Max compressed payload for one room |
+| `MAX_TOTAL_RAM_MB` | `1024` | Max RAM for every room payload combined |
+| `ROOM_IDLE_TTL_MIN` | `30` | Evict a room with no activity and free its payload |
+| `ROOM_IDLE_TTL_MS` | unset | Optional test override. Leave unset in production |
+
+A payload over `MAX_ROOM_PAYLOAD_MB` returns `413`. A payload that would push
+the process over `MAX_TOTAL_RAM_MB` returns `507`. Caddy allows 32MB on
+`/api/v1/rooms/*/payload` and 3MB on other API routes. If you raise
+`MAX_ROOM_PAYLOAD_MB`, raise that Caddy limit to the same value.
+
+| Method | Path | Who |
+|---|---|---|
+| `POST` | `/api/v1/rooms` | Signed-in host. `visibility` is `link` or `team` |
+| `PUT` | `/api/v1/rooms/{id}/payload` | Host. Opaque compressed bytes, stored only in RAM |
+| `GET` | `/api/v1/rooms/{id}` | Anyone for `link`; a team member for `team` |
+| `GET` | `/api/v1/rooms/{id}/payload` | Same access as the room |
+| `DELETE` | `/api/v1/rooms/{id}` | Host. Broadcasts `room_closed` and frees RAM |
+| `GET` | `/ws/rooms/{id}` | Same access, plus the browser `Origin` check |
+
+The socket sends `room_snapshot` on connect, then host playback, drawings,
+pings, and join/leave events. A guest's playback message does not move the
+room. HTTP mutations and the WebSocket upgrade both reject a foreign `Origin`.

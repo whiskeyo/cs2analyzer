@@ -16,6 +16,7 @@ pub mod origin;
 pub mod payload;
 pub mod playbooks;
 pub mod request_id;
+pub mod rooms;
 pub mod teams;
 
 use std::sync::Arc;
@@ -34,14 +35,18 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub pool: PgPool,
     pub http: reqwest::Client,
+    pub rooms: Arc<rooms::RoomStore>,
 }
 
 impl AppState {
     pub fn new(config: Config, pool: PgPool) -> Self {
+        let config = Arc::new(config);
+        let rooms = rooms::start(&config);
         Self {
-            config: Arc::new(config),
+            config,
             pool,
             http: reqwest::Client::new(),
+            rooms,
         }
     }
 }
@@ -67,12 +72,15 @@ pub fn router(state: AppState) -> Router {
     api = api
         .merge(teams::routes())
         .merge(notes::routes())
-        .merge(playbooks::routes());
+        .merge(playbooks::routes())
+        .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES));
+
+    let room_routes = rooms::routes(state.config.max_room_payload_bytes);
 
     Router::new()
         .route("/healthz", get(health::healthz))
         .merge(api)
-        .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES))
+        .merge(room_routes)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             origin::enforce_origin,
