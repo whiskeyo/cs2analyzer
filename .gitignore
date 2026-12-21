@@ -5,6 +5,9 @@ apps/web/node_modules
 apps/web/dist
 apps/web/*.tsbuildinfo
 apps/web/coverage
+apps/web/test-results
+apps/web/playwright-report
+apps/web/blob-report
 apps/layouts/node_modules
 apps/layouts/dist
 apps/layouts/*.tsbuildinfo

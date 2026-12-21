@@ -11,6 +11,9 @@ export default tseslint.config(
     ignores: [
       "dist/**",
       "coverage/**",
+      "test-results/**",
+      "playwright-report/**",
+      "blob-report/**",
       "src/parser/**",
       "src/lib/tutorial/single-demo/header.ts",
       "src/lib/tutorial/single-demo/players.ts",
@@ -53,6 +56,12 @@ export default tseslint.config(
     },
   },
   prettier,
+  {
+    files: ["e2e/**/*.ts", "playwright.config.ts"],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
   {
     files: ["src/components/**/*.{ts,tsx}"],
     rules: {
