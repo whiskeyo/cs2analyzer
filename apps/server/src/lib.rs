@@ -14,6 +14,7 @@ pub mod membership;
 pub mod notes;
 pub mod origin;
 pub mod payload;
+pub mod playbooks;
 pub mod request_id;
 pub mod teams;
 
@@ -63,7 +64,10 @@ pub fn router(state: AppState) -> Router {
         api = api.route("/api/v1/auth/dev/login", post(auth::routes::dev_login));
     }
 
-    api = api.merge(teams::routes()).merge(notes::routes());
+    api = api
+        .merge(teams::routes())
+        .merge(notes::routes())
+        .merge(playbooks::routes());
 
     Router::new()
         .route("/healthz", get(health::healthz))
