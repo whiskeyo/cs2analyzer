@@ -1,5 +1,5 @@
 import { parseTutorialPath } from "@/lib/tutorial/query";
-import { isLayoutsPath, normalizePath, ROUTES } from "./routes";
+import { isLayoutsPath, isSharedPath, normalizePath, ROUTES } from "./routes";
 
 export const SITE_NAME = "CS2 Analyzer";
 export const SITE_ORIGIN = "https://cs2analyzer.whiskeyo.pl";
@@ -78,6 +78,7 @@ const CRUMB_LABELS: Record<string, string> = {
   [ROUTES.faq]: "FAQ",
   [ROUTES.rating]: "Rating",
   [ROUTES.contact]: "Contact",
+  [ROUTES.shared]: "Shared",
 };
 
 const HOME_DESCRIPTION =
@@ -128,6 +129,10 @@ const PAGE_META: Record<string, Omit<PageMeta, "canonical">> = {
   [ROUTES.contact]: {
     title: `${SITE_NAME} — Contact`,
     description: "Email, Steam, and GitHub for the local-first CS2 GOTV analyzer.",
+  },
+  [ROUTES.shared]: {
+    title: `${SITE_NAME} — Shared`,
+    description: "Read-only shared playbook or notes. The demo file stays on the owner's machine.",
   },
 };
 
@@ -252,11 +257,12 @@ export function breadcrumbJsonLd(pathname: string): BreadcrumbListJsonLd | null 
 export function pageHead(pathname: string): PageHead {
   const { title, description, canonical } = pageMeta(pathname);
   const notFound = isNotFoundPath(pathname);
+  const noindex = notFound || isSharedPath(pathname);
   return {
     title,
     description,
     canonical: notFound ? null : canonical,
-    robots: notFound ? "noindex" : null,
+    robots: noindex ? "noindex" : null,
     openGraph: {
       type: OG_TYPE,
       site_name: SITE_NAME,

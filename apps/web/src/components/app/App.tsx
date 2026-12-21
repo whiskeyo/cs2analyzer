@@ -17,6 +17,7 @@ import { Home } from "@/pages/Home";
 import { Rating } from "@/pages/Rating";
 import { NotFound } from "@/pages/NotFound";
 import { Playbook } from "@/pages/Playbook";
+import { Shared } from "@/pages/Shared";
 import { Tutorial } from "@/pages/Tutorial";
 
 const LayoutsApp = import.meta.env.DEV
@@ -84,6 +85,7 @@ function AppRoutes() {
         <Route path={ROUTES.faq.slice(1)} element={<Faq />} />
         <Route path={ROUTES.rating.slice(1)} element={<Rating />} />
         <Route path={ROUTES.contact.slice(1)} element={<Contact />} />
+        <Route path={ROUTES.shared.slice(1)} element={<Shared />} />
         {import.meta.env.DEV && LayoutsApp != null ? (
           <Route
             path={ROUTES.layouts.slice(1)}
