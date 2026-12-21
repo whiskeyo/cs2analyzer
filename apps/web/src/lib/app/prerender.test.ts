@@ -40,6 +40,7 @@ describe("PRERENDER_PATHS", () => {
       ROUTES.rating,
       ROUTES.contact,
       ROUTES.shared,
+      ROUTES.live,
     ]);
     expect(PRERENDER_PATHS).not.toContain(ROUTES.layouts);
     expect(PRERENDER_PATHS).not.toContain(NOT_FOUND_PRERENDER_PATH);

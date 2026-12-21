@@ -43,6 +43,7 @@ describe("renderApp", () => {
       "/rating": "How it is calculated",
       "/contact": "Steam profile",
       "/shared": "Open a shared playbook or note",
+      "/live": "Open a live session link",
     };
     for (const path of PRERENDER_PATHS) {
       const html = renderToString(renderApp(path));

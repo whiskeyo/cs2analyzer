@@ -16,6 +16,7 @@ import {
   isTutorialSeriesChipEnabled,
   isTutorialSeriesRoundEnabled,
 } from "@/lib/tutorial/activeRound";
+import { LiveSessionBar } from "@/components/live/LiveSessionBar";
 import { SeriesBar } from "./SeriesBar";
 import { SeriesFilters } from "./SeriesFilters";
 import { StatsTimelineModal } from "./StatsTimelineModal";
@@ -95,6 +96,7 @@ export function Viewer() {
           Drop to add this demo to the open session
         </p>
       ) : null}
+      <LiveSessionBar />
       <SeriesBar />
       <SeriesFilters />
       <div className="viewer-body">
