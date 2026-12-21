@@ -516,3 +516,16 @@ export const COST_DECOY = 50;
 export const COST_KEVLAR = 650;
 export const COST_HELMET = 350;
 export const COST_DEFUSER = 400;
+
+/** Host playback updates leave the browser at most this often while a live room is open. */
+export const LIVE_PLAYBACK_SEND_MS = 100;
+
+/** How long a live map ping stays on the radar. */
+export const LIVE_PING_LINGER_MS = 4000;
+
+/** Live rooms accept playback speeds in this inclusive range (matches the API). */
+export const LIVE_MIN_PLAYBACK_SPEED = 0.25;
+export const LIVE_MAX_PLAYBACK_SPEED = 8;
+
+/** Cap drawings forwarded to a live room (matches the API). */
+export const LIVE_MAX_DRAWINGS = 64;
