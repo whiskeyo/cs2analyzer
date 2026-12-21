@@ -5,9 +5,6 @@ members = [
     "crates/cs2analyzer-cli",
     "crates/cs2analyzer-wasm",
 ]
-# Native API lives in its own workspace so axum/sqlx cannot unify features
-# or bump parser lockfile crates (syn/thiserror) and dirty the WASM artifacts.
-exclude = ["apps/server"]
 
 [workspace.package]
 version = "0.1.0"
