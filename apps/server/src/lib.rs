@@ -1,0 +1,68 @@
+//! Optional self-hosted API. The static WASM viewer stays offline when this
+//! process is not configured.
+
+pub mod auth;
+pub mod config;
+pub mod constants;
+pub mod cors;
+pub mod db;
+pub mod error;
+pub mod health;
+pub mod origin;
+
+use std::sync::Arc;
+
+use axum::middleware;
+use axum::routing::{get, post};
+use axum::Router;
+use sqlx::PgPool;
+
+use crate::config::Config;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: Arc<Config>,
+    pub pool: PgPool,
+    pub http: reqwest::Client,
+}
+
+impl AppState {
+    pub fn new(config: Config, pool: PgPool) -> Self {
+        Self {
+            config: Arc::new(config),
+            pool,
+            http: reqwest::Client::new(),
+        }
+    }
+}
+
+pub fn router(state: AppState) -> Router {
+    let mut api = Router::new()
+        .route("/api/v1/health", get(health::api_health))
+        .route("/api/v1/auth/steam/login", get(auth::routes::steam_login))
+        .route(
+            "/api/v1/auth/steam/callback",
+            get(auth::routes::steam_callback),
+        )
+        .route("/api/v1/auth/me", get(auth::routes::me))
+        .route("/api/v1/auth/logout", post(auth::routes::logout));
+
+    if state.config.dev_auth_bypass {
+        api = api.route("/api/v1/auth/dev/login", post(auth::routes::dev_login));
+    }
+
+    Router::new()
+        .route("/healthz", get(health::healthz))
+        .merge(api)
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            origin::enforce_origin,
+        ))
+        .layer(cors::cors_layer(&state.config))
+        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .with_state(state)
+}
+
+pub async fn connect_and_migrate(config: &Config) -> error::AppResult<PgPool> {
+    db::connect(&config.database_url).await
+}

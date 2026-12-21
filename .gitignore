@@ -14,4 +14,5 @@ test-demos/files/
 testdata/*.dem
 testdata/*.bin
 .env
+apps/server/.env
 
