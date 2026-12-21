@@ -16,6 +16,7 @@ import {
   isRatingPath,
 } from "@/lib/app/routes";
 import { isAnalyzerSessionVisible, isTutorialPlaybookPath } from "@/lib/tutorial/query";
+import { AccountMenu } from "@/components/cloud/AccountMenu";
 import { AddDemoControl } from "./AddDemoControl";
 import { SettingsMenu } from "./SettingsMenu";
 import { SiteNav } from "./SiteNav";
@@ -126,6 +127,7 @@ export function Header() {
             {matchPdf.busy ? "Exporting…" : "Export PDF"}
           </button>
         ) : null}
+        <AccountMenu />
         <SettingsMenu />
       </div>
     </header>

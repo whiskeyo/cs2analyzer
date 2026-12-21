@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router";
+import { AuthProvider } from "@/lib/cloud/auth";
 import { AppStateProvider, useApp } from "@/lib/state/appState";
 import type { CreateWorker } from "@/lib/parse/useDemoSession";
 import { applyPageMeta } from "@/lib/app/pageMeta";
@@ -102,9 +103,11 @@ function AppRoutes() {
 /** Router-agnostic tree. Browser hydrates this; prerender wraps it in `StaticRouter`. */
 export function AppShell({ createWorker }: { createWorker?: CreateWorker } = {}) {
   return (
-    <AppStateProvider createWorker={createWorker}>
-      <AppRoutes />
-    </AppStateProvider>
+    <AuthProvider>
+      <AppStateProvider createWorker={createWorker}>
+        <AppRoutes />
+      </AppStateProvider>
+    </AuthProvider>
   );
 }
 

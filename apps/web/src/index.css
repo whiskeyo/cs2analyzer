@@ -57,6 +57,7 @@ body,
 .tutorial,
 .rating,
 .contact,
+.shared,
 .not-found,
 .home-notes {
   width: min(var(--page-width), 94vw);
@@ -5476,4 +5477,96 @@ button.link:hover:not(:disabled) {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
+}
+
+.account {
+  position: relative;
+}
+.account-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.account-pop {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 14rem;
+  padding: 0.55rem;
+  background: #12171d;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.account-pop input,
+.cloud-field input,
+.cloud-field select {
+  width: 100%;
+  box-sizing: border-box;
+}
+.cloud-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+.cloud-fields,
+.cloud-create,
+.cloud-team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+.cloud-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.cloud-share-row,
+.cloud-bar-actions,
+.cloud-members li,
+.cloud-book-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cloud-share-row input {
+  min-width: 0;
+  flex: 1;
+}
+.cloud-status {
+  color: var(--text-muted);
+}
+.cloud-members,
+.cloud-book-list,
+.shared-strats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cloud-members li,
+.cloud-book-list li {
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.25rem 0;
+}
+.shared h3,
+.shared h4,
+.cloud-team h3,
+.cloud-bar h3 {
+  margin: 0.4rem 0;
+  font-size: 0.95rem;
+}
+.shared article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
 }

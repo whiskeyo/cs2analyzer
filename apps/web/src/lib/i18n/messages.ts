@@ -38,6 +38,60 @@ export interface ChromeMessages {
     close: string;
     removePhoto: string;
   };
+  cloud: {
+    signInSteam: string;
+    signOut: string;
+    teams: string;
+    createTeam: string;
+    teamName: string;
+    inviteCode: string;
+    copyInvite: string;
+    copyInviteLink: string;
+    joinTeam: string;
+    join: string;
+    members: string;
+    removeMember: string;
+    leaveTeam: string;
+    deleteTeam: string;
+    rotateInvite: string;
+    owner: string;
+    member: string;
+    noTeams: string;
+    account: string;
+    devSignIn: string;
+    signIn: string;
+    steamId: string;
+    displayName: string;
+    syncNotes: string;
+    syncPlaybook: string;
+    syncing: string;
+    synced: string;
+    syncFailed: string;
+    visibility: string;
+    private: string;
+    team: string;
+    link: string;
+    copyShareLink: string;
+    shareLink: string;
+    cloudPlaybooks: string;
+    importCopy: string;
+    imported: string;
+    readOnly: string;
+    sharedPlaybook: string;
+    sharedNotes: string;
+    shareDenied: string;
+    shareMissing: string;
+    signInToOpen: string;
+    cloudOff: string;
+    guestHint: string;
+    copied: string;
+    sharedIntro: string;
+    sharedTitle: string;
+    createTeamFirst: string;
+    loading: string;
+    strats: string;
+    rounds: string;
+  };
 }
 
 export const en = {
@@ -77,6 +131,60 @@ export const en = {
     close: "Close",
     removePhoto: "Remove {name}",
   },
+  cloud: {
+    signInSteam: "Sign in with Steam",
+    signOut: "Sign out",
+    teams: "Teams",
+    createTeam: "Create team",
+    teamName: "Team name",
+    inviteCode: "Invite code",
+    copyInvite: "Copy invite code",
+    copyInviteLink: "Copy invite link",
+    joinTeam: "Join team",
+    join: "Join",
+    members: "Members",
+    removeMember: "Remove",
+    leaveTeam: "Leave",
+    deleteTeam: "Delete team",
+    rotateInvite: "Rotate invite code",
+    owner: "Owner",
+    member: "Member",
+    noTeams: "You are not in a team yet.",
+    account: "Account",
+    devSignIn: "Dev sign in",
+    signIn: "Sign in",
+    steamId: "Steam ID",
+    displayName: "Display name",
+    syncNotes: "Sync notes",
+    syncPlaybook: "Sync playbook",
+    syncing: "Syncing…",
+    synced: "Synced",
+    syncFailed: "Sync failed",
+    visibility: "Visibility",
+    private: "Private",
+    team: "Team",
+    link: "Link",
+    copyShareLink: "Copy share link",
+    shareLink: "Share link",
+    cloudPlaybooks: "Cloud playbooks",
+    importCopy: "Import a copy",
+    imported: "A copy was saved in this browser.",
+    readOnly: "Read-only",
+    sharedPlaybook: "Shared playbook",
+    sharedNotes: "Shared notes",
+    shareDenied: "You do not have access to this share.",
+    shareMissing: "This share link is not available.",
+    signInToOpen: "Sign in with Steam to open this team share.",
+    cloudOff: "Cloud sharing is not configured on this analyzer.",
+    guestHint: "Read-only. The demo file stays on the owner's machine.",
+    copied: "Copied",
+    sharedIntro: "Open a shared playbook or note. The demo file stays on the owner's machine.",
+    sharedTitle: "Shared",
+    createTeamFirst: "Create or join a team first.",
+    loading: "Loading…",
+    strats: "Strats",
+    rounds: "Rounds",
+  },
 } satisfies ChromeMessages;
 
 export const pl = {
@@ -115,6 +223,61 @@ export const pl = {
     delete: "Usuń",
     close: "Zamknij",
     removePhoto: "Usuń {name}",
+  },
+  cloud: {
+    signInSteam: "Zaloguj się przez Steam",
+    signOut: "Wyloguj się",
+    teams: "Drużyny",
+    createTeam: "Utwórz drużynę",
+    teamName: "Nazwa drużyny",
+    inviteCode: "Kod zaproszenia",
+    copyInvite: "Kopiuj kod zaproszenia",
+    copyInviteLink: "Kopiuj link zaproszenia",
+    joinTeam: "Dołącz do drużyny",
+    join: "Dołącz",
+    members: "Członkowie",
+    removeMember: "Usuń",
+    leaveTeam: "Opuść",
+    deleteTeam: "Usuń drużynę",
+    rotateInvite: "Wymień kod zaproszenia",
+    owner: "Właściciel",
+    member: "Członek",
+    noTeams: "Nie jesteś jeszcze w żadnej drużynie.",
+    account: "Konto",
+    devSignIn: "Logowanie deweloperskie",
+    signIn: "Zaloguj się",
+    steamId: "Steam ID",
+    displayName: "Nazwa",
+    syncNotes: "Synchronizuj notatki",
+    syncPlaybook: "Synchronizuj playbook",
+    syncing: "Synchronizacja…",
+    synced: "Zsynchronizowano",
+    syncFailed: "Synchronizacja nie powiodła się",
+    visibility: "Widoczność",
+    private: "Prywatne",
+    team: "Drużyna",
+    link: "Link",
+    copyShareLink: "Kopiuj link udostępniania",
+    shareLink: "Link udostępnienia",
+    cloudPlaybooks: "Playbooki w chmurze",
+    importCopy: "Importuj kopię",
+    imported: "Kopia została zapisana w tej przeglądarce.",
+    readOnly: "Tylko do odczytu",
+    sharedPlaybook: "Udostępniony playbook",
+    sharedNotes: "Udostępnione notatki",
+    shareDenied: "Nie masz dostępu do tego udostępnienia.",
+    shareMissing: "Ten link udostępnienia jest niedostępny.",
+    signInToOpen: "Zaloguj się przez Steam, aby otworzyć udostępnienie drużyny.",
+    cloudOff: "Udostępnianie w chmurze nie jest skonfigurowane w tym analizatorze.",
+    guestHint: "Tylko do odczytu. Plik demo zostaje na komputerze właściciela.",
+    copied: "Skopiowano",
+    sharedIntro:
+      "Otwórz udostępniony playbook albo notatki. Plik demo zostaje na komputerze właściciela.",
+    sharedTitle: "Udostępnione",
+    createTeamFirst: "Najpierw utwórz drużynę albo do niej dołącz.",
+    loading: "Ładowanie…",
+    strats: "Straty",
+    rounds: "Rundy",
   },
 } satisfies ChromeMessages;
 
