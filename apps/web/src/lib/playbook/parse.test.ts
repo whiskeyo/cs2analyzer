@@ -91,6 +91,14 @@ describe("parsePlaybookPage", () => {
             description: "  Stand at T spawn.\nJumpthrow the window smoke.  ",
           },
           { id: "blank", name: "blank.png", mime: "image/png", description: "   " },
+          {
+            id: "titled",
+            name: "IMG_4022.png",
+            mime: "image/png",
+            title: "  Window smoke  ",
+            description: "Stand at T spawn.",
+          },
+          { id: "blank-title", name: "plain.png", mime: "image/png", title: "   " },
         ],
       })?.images,
     ).toEqual([
@@ -104,6 +112,16 @@ describe("parsePlaybookPage", () => {
         description: "Stand at T spawn.\nJumpthrow the window smoke.",
       },
       { id: "blank", name: "blank.png", mime: "image/png", x: 0, y: 0 },
+      {
+        id: "titled",
+        name: "IMG_4022.png",
+        mime: "image/png",
+        x: 0,
+        y: 0,
+        title: "Window smoke",
+        description: "Stand at T spawn.",
+      },
+      { id: "blank-title", name: "plain.png", mime: "image/png", x: 0, y: 0 },
     ]);
     expect(parsePlaybookPage({ id: "p3", floor: "nope" })?.floor).toBe("auto");
     expect(parsePlaybookPage({ id: "  " })).toBeNull();

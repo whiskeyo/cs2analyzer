@@ -159,6 +159,7 @@ function parsePlaybookImage(value: unknown): PlaybookImage | null {
   const mime = parseImageMime(value.mime);
   if (!id || !mime) return null;
   const name = optionalNonEmpty(value.name) ?? "image";
+  const title = optionalNonEmpty(value.title);
   const description = parseImageDescription(value.description);
   return {
     id,
@@ -166,6 +167,7 @@ function parsePlaybookImage(value: unknown): PlaybookImage | null {
     mime,
     x: isFiniteNumber(value.x) ? value.x : 0,
     y: isFiniteNumber(value.y) ? value.y : 0,
+    ...(title ? { title } : {}),
     ...(description ? { description } : {}),
   };
 }

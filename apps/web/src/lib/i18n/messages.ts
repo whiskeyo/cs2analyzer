@@ -28,6 +28,8 @@ export interface ChromeMessages {
     addPhoto: string;
     addPhotoLead: string;
     photoLead: string;
+    photoTitle: string;
+    photoTitlePlaceholder: string;
     photoDescription: string;
     photoDescriptionHint: string;
     photoDescriptionPlaceholder: string;
@@ -64,6 +66,8 @@ export const en = {
     addPhotoLead: "Choose a PNG, JPEG, or WebP, or paste an image URL.",
     photoLead:
       "Place a photo pin or drop a PNG, JPEG, or WebP on the radar ({max} MB max). Files stay on this machine.",
+    photoTitle: "Photo title",
+    photoTitlePlaceholder: "Window smoke from T spawn",
     photoDescription: "Photo description",
     photoDescriptionHint:
       "Where the utility lands and how to throw it. The filename can stay generic.",
@@ -101,6 +105,8 @@ export const pl = {
     addPhotoLead: "Wybierz PNG, JPEG lub WebP albo wklej URL zdjęcia.",
     photoLead:
       "Postaw pinezkę zdjęcia albo upuść PNG, JPEG lub WebP na radar (maks. {max} MB). Pliki zostają na tym komputerze.",
+    photoTitle: "Tytuł zdjęcia",
+    photoTitlePlaceholder: "Smoke na okno z T spawnu",
     photoDescription: "Opis zdjęcia",
     photoDescriptionHint:
       "Skąd i dokąd leci granat oraz jak go rzucić. Nazwa pliku może zostać dowolna.",

@@ -27,11 +27,15 @@ describe("chrome messages", () => {
   });
 
   it("translates playbook photo description copy", () => {
+    expect(en.playbook.photoTitle).toBe("Photo title");
+    expect(pl.playbook.photoTitle).toBe("Tytuł zdjęcia");
     expect(en.playbook.photoDescription).toBe("Photo description");
     expect(pl.playbook.photoDescription).toBe("Opis zdjęcia");
     expect(en.playbook.addPhoto).toBe("Add photo");
     expect(pl.playbook.addPhoto).toBe("Dodaj zdjęcie");
     expect(en.playbook.photoDescriptionHint.toLowerCase()).not.toMatch(/viewer/);
     expect(pl.playbook.photoDescriptionHint.toLowerCase()).not.toMatch(/viewer/);
+    expect(en.playbook.photoTitlePlaceholder.toLowerCase()).not.toMatch(/viewer/);
+    expect(pl.playbook.photoTitlePlaceholder.toLowerCase()).not.toMatch(/viewer/);
   });
 });

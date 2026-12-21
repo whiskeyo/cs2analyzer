@@ -58,8 +58,12 @@ export const PLAYBOOK_PDF_SECTION_GAP = 16;
 export const PLAYBOOK_PDF_FLOOR_GAP = 12;
 export const PLAYBOOK_PDF_FLOOR_LABEL_UPPER = "Upper";
 export const PLAYBOOK_PDF_FLOOR_LABEL_LOWER = "Lower";
-/** Fit-to-width photo on a strat page; keep a still + notes readable above. */
-export const PLAYBOOK_PDF_PHOTO_MAX_HEIGHT = 240;
+/** Two captioned stills on one A4 photo page. */
+export const PLAYBOOK_PDF_PHOTOS_PER_PAGE = 2;
+export const PLAYBOOK_PDF_PHOTO_ASPECT_WIDTH = 16;
+export const PLAYBOOK_PDF_PHOTO_ASPECT_HEIGHT = 9;
+/** Body lines reserved under each photo title when sizing the still. */
+export const PLAYBOOK_PDF_PHOTO_CAPTION_LINES = 2;
 /** Smallest clickable pin overlay on a still (PDF points). */
 export const PLAYBOOK_PDF_PIN_HIT_MIN = 12;
 export const PLAYBOOK_PDF_PHOTO_BACK = "Go back to strat";

@@ -178,7 +178,7 @@ describe("PlaybookImages", () => {
     expect(onCancelPin).not.toHaveBeenCalled();
   });
 
-  it("lets the add modal take a multi-line description and stores it on the new photo", async () => {
+  it("lets the add modal take a title and multi-line description and stores them on the new photo", async () => {
     const onImages = vi.fn();
     ingestPlaybookImages.mockResolvedValue({
       images: [still({ id: "i2", x: 40, y: 50 })],
@@ -188,6 +188,9 @@ describe("PlaybookImages", () => {
       pendingPin: { x: 40, y: 50 },
       onImages,
     });
+    const title = screen.getByRole("textbox", { name: "Photo title" });
+    expect(title).toHaveAttribute("type", "text");
+    fireEvent.change(title, { target: { value: "Window smoke" } });
     const caption = screen.getByRole("textbox", { name: "Photo description" });
     fireEvent.change(caption, {
       target: { value: "Stand at T spawn.\nJumpthrow the window smoke." },
@@ -198,8 +201,53 @@ describe("PlaybookImages", () => {
     expect(onImages).toHaveBeenCalledWith([
       expect.objectContaining({
         id: "i2",
+        title: "Window smoke",
         description: "Stand at T spawn.\nJumpthrow the window smoke.",
       }),
+    ]);
+  });
+
+  it("shows the title as the list label and edits title plus description in the preview", async () => {
+    const onImages = vi.fn();
+    const titled = still({
+      title: "Window smoke",
+      description: "Stand at T spawn\nJumpthrow on the antenna",
+    });
+    const { rerender } = renderImages({ images: [titled], onImages, openId: null });
+    expect(screen.getByRole("button", { name: "Window smoke" })).toBeInTheDocument();
+    expect(screen.getByText("Window smoke")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, node) => node?.textContent === "Stand at T spawn\nJumpthrow on the antenna",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "lineup.png" })).not.toBeInTheDocument();
+
+    rerender(
+      <PlaybookImages
+        images={[titled]}
+        openId="i1"
+        error={null}
+        pendingPin={null}
+        onImages={onImages}
+        onOpen={vi.fn()}
+        onError={vi.fn()}
+        onCancelPin={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Window smoke" })).toBeInTheDocument();
+    const titleEditor = screen.getByRole("textbox", { name: "Photo title" });
+    expect(titleEditor).toHaveAttribute("type", "text");
+    expect(titleEditor).toHaveValue("Window smoke");
+    fireEvent.change(titleEditor, { target: { value: "A site smoke" } });
+    expect(onImages).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "i1", title: "A site smoke" }),
+    ]);
+    const editor = screen.getByRole("textbox", { name: "Photo description" });
+    expect(editor).toHaveValue("Stand at T spawn\nJumpthrow on the antenna");
+    fireEvent.change(editor, { target: { value: "Stand closer to the box." } });
+    expect(onImages).toHaveBeenCalledWith([
+      expect.objectContaining({ id: "i1", description: "Stand closer to the box." }),
     ]);
   });
 
