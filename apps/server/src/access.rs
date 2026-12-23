@@ -3,7 +3,6 @@ use uuid::Uuid;
 
 use crate::auth::routes::optional_user;
 use crate::constants::{VISIBILITY_LINK, VISIBILITY_TEAM};
-use crate::db::log_db;
 use crate::error::{AppError, AppResult};
 use crate::ids::random_code;
 use crate::membership::is_member;
@@ -72,19 +71,10 @@ pub async fn resolve_share(
                     "team_id is required when visibility is team".to_string(),
                 ));
             };
-            let exists = log_db("read", "teams.exists", 0, async {
-                Ok(
-                    sqlx::query_scalar::<_, i32>("SELECT 1 FROM teams WHERE id = $1")
-                        .bind(team_id)
-                        .fetch_optional(&state.pool)
-                        .await?,
-                )
-            })
-            .await?;
-            if exists.is_none() {
+            if !state.store.team_exists(team_id).await? {
                 return Err(AppError::BadRequest("unknown team".to_string()));
             }
-            if !is_member(&state.pool, team_id, steam_id).await? {
+            if !is_member(state.store.as_ref(), team_id, steam_id).await? {
                 return Err(AppError::Forbidden);
             }
             Ok(ResolvedShare {
@@ -115,7 +105,7 @@ pub async fn authorize_share(
         let Some(user) = optional_user(state, jar).await? else {
             return Err(AppError::Unauthorized);
         };
-        if is_member(&state.pool, team_id, &user.steam_id).await? {
+        if is_member(state.store.as_ref(), team_id, &user.steam_id).await? {
             return Ok(());
         }
         return Err(AppError::Forbidden);

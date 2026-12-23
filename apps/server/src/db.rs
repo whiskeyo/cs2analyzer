@@ -1,10 +1,8 @@
 use std::future::Future;
 use std::time::Instant;
 
-use chrono::{DateTime, Duration, Utc};
 use sqlx::PgPool;
 
-use crate::constants::SESSION_TTL_DAYS;
 use crate::error::AppResult;
 
 #[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
@@ -27,140 +25,6 @@ pub async fn connect(database_url: &str) -> AppResult<PgPool> {
     })
     .await?;
     Ok(pool)
-}
-
-pub async fn ping(pool: &PgPool) -> AppResult<()> {
-    log_db("read", "health.ping", 1, async {
-        sqlx::query("SELECT 1").execute(pool).await?;
-        Ok(())
-    })
-    .await
-}
-
-pub async fn upsert_user(
-    pool: &PgPool,
-    steam_id: &str,
-    display_name: &str,
-    avatar_url: Option<&str>,
-) -> AppResult<User> {
-    log_db("write", "users.upsert", 1, async {
-        let user = sqlx::query_as::<_, User>(
-            r#"
-            INSERT INTO users (steam_id, display_name, avatar_url, created_at, updated_at)
-            VALUES ($1, $2, $3, NOW(), NOW())
-            ON CONFLICT (steam_id) DO UPDATE
-            SET display_name = EXCLUDED.display_name,
-                avatar_url = COALESCE(EXCLUDED.avatar_url, users.avatar_url),
-                updated_at = NOW()
-            RETURNING steam_id, display_name, avatar_url
-            "#,
-        )
-        .bind(steam_id)
-        .bind(display_name)
-        .bind(avatar_url)
-        .fetch_one(pool)
-        .await?;
-        Ok(user)
-    })
-    .await
-}
-
-/// Insert a fallback profile for a new user, but keep an existing name/avatar
-/// when Steam persona data is unavailable.
-pub async fn upsert_user_preserving_profile(
-    pool: &PgPool,
-    steam_id: &str,
-    fallback_name: &str,
-) -> AppResult<User> {
-    log_db("write", "users.upsert_preserving_profile", 1, async {
-        let user = sqlx::query_as::<_, User>(
-            r#"
-            INSERT INTO users (steam_id, display_name, avatar_url, created_at, updated_at)
-            VALUES ($1, $2, NULL, NOW(), NOW())
-            ON CONFLICT (steam_id) DO UPDATE
-            SET updated_at = NOW()
-            RETURNING steam_id, display_name, avatar_url
-            "#,
-        )
-        .bind(steam_id)
-        .bind(fallback_name)
-        .fetch_one(pool)
-        .await?;
-        Ok(user)
-    })
-    .await
-}
-
-pub async fn update_display_name(
-    pool: &PgPool,
-    steam_id: &str,
-    display_name: &str,
-) -> AppResult<User> {
-    log_db("write", "users.update_display_name", 1, async {
-        let user = sqlx::query_as::<_, User>(
-            r#"
-            UPDATE users
-            SET display_name = $2, updated_at = NOW()
-            WHERE steam_id = $1
-            RETURNING steam_id, display_name, avatar_url
-            "#,
-        )
-        .bind(steam_id)
-        .bind(display_name)
-        .fetch_one(pool)
-        .await?;
-        Ok(user)
-    })
-    .await
-}
-
-pub async fn insert_session(pool: &PgPool, token_hash: &str, steam_id: &str) -> AppResult<()> {
-    let expires_at: DateTime<Utc> = Utc::now() + Duration::days(SESSION_TTL_DAYS);
-    log_db("write", "sessions.insert", 1, async {
-        sqlx::query(
-            r#"
-            INSERT INTO sessions (token_hash, steam_id, expires_at, created_at)
-            VALUES ($1, $2, $3, NOW())
-            "#,
-        )
-        .bind(token_hash)
-        .bind(steam_id)
-        .bind(expires_at)
-        .execute(pool)
-        .await?;
-        Ok(())
-    })
-    .await
-}
-
-pub async fn user_for_session(pool: &PgPool, token_hash: &str) -> AppResult<Option<User>> {
-    log_db("read", "sessions.user_for_session", 0, async {
-        let user = sqlx::query_as::<_, User>(
-            r#"
-            SELECT users.steam_id, users.display_name, users.avatar_url
-            FROM sessions
-            JOIN users ON users.steam_id = sessions.steam_id
-            WHERE sessions.token_hash = $1
-              AND sessions.expires_at > NOW()
-            "#,
-        )
-        .bind(token_hash)
-        .fetch_optional(pool)
-        .await?;
-        Ok(user)
-    })
-    .await
-}
-
-pub async fn delete_session(pool: &PgPool, token_hash: &str) -> AppResult<()> {
-    log_db("write", "sessions.delete", 0, async {
-        sqlx::query("DELETE FROM sessions WHERE token_hash = $1")
-            .bind(token_hash)
-            .execute(pool)
-            .await?;
-        Ok(())
-    })
-    .await
 }
 
 pub(crate) async fn log_db<T, F>(
@@ -261,6 +125,18 @@ impl DbRows for i32 {
 impl DbRows for i64 {
     fn row_count(&self, _hint: u64) -> u64 {
         1
+    }
+}
+
+impl DbRows for u64 {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
+}
+
+impl DbRows for bool {
+    fn row_count(&self, hint: u64) -> u64 {
+        hint
     }
 }
 

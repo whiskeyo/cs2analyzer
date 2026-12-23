@@ -13,42 +13,18 @@ use axum::routing::{delete, get};
 use axum::Json;
 use axum::Router;
 use axum_extra::extract::cookie::CookieJar;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::access::{authorize_share, resolve_share, Visibility};
 use crate::auth::routes::current_user;
 use crate::constants::MAX_DEMO_HASH_LEN;
-use crate::db::{log_db, log_sql, DbRows};
 use crate::error::{AppError, AppResult};
-use crate::ids::is_unique_violation;
 use crate::payload::require_object_payload;
+use crate::store::{NoteRecord, NoteWrite, StoreWriteError};
 use crate::AppState;
 
-const NOTE_COLUMNS: &str = "id, demo_hash, owner_steam_id, visibility, team_id, share_slug, payload, version, created_at, updated_at";
-
 const SLUG_ATTEMPTS: usize = 5;
-
-#[derive(Debug, sqlx::FromRow, Serialize)]
-struct NoteRecord {
-    id: Uuid,
-    demo_hash: String,
-    owner_steam_id: String,
-    visibility: String,
-    team_id: Option<Uuid>,
-    share_slug: Option<String>,
-    payload: serde_json::Value,
-    version: i64,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-}
-
-impl DbRows for NoteRecord {
-    fn row_count(&self, _hint: u64) -> u64 {
-        1
-    }
-}
 
 #[derive(Serialize)]
 struct NoteList {
@@ -111,29 +87,10 @@ async fn list_notes(
         Some(value) => Some(clean_hash(value)?.to_string()),
         None => None,
     };
-    let sql = format!(
-        r#"
-        SELECT {NOTE_COLUMNS}
-        FROM demo_notes
-        WHERE (
-            owner_steam_id = $1
-            OR (
-                visibility = 'team'
-                AND team_id IN (SELECT team_id FROM team_members WHERE steam_id = $1)
-            )
-        )
-        AND ($2::text IS NULL OR demo_hash = $2)
-        ORDER BY updated_at DESC, id ASC
-        "#
-    );
-    let notes = log_db("read", "demo_notes.list", 0, async {
-        Ok(sqlx::query_as::<_, NoteRecord>(&sql)
-            .bind(&user.steam_id)
-            .bind(demo_hash.as_deref())
-            .fetch_all(&state.pool)
-            .await?)
-    })
-    .await?;
+    let notes = state
+        .store
+        .list_notes(&user.steam_id, demo_hash.as_deref())
+        .await?;
     Ok(Json(NoteList { notes }))
 }
 
@@ -144,37 +101,11 @@ async fn note_for_demo(
 ) -> AppResult<Json<NoteRecord>> {
     let user = current_user(&state, &jar).await?;
     let demo_hash = clean_hash(&path.demo_hash)?;
-    let sql = format!(
-        "SELECT {NOTE_COLUMNS} FROM demo_notes WHERE owner_steam_id = $1 AND demo_hash = $2"
-    );
-    let note = log_db("read", "demo_notes.by_demo", 0, async {
-        Ok(sqlx::query_as::<_, NoteRecord>(&sql)
-            .bind(&user.steam_id)
-            .bind(demo_hash)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
+    let note = state
+        .store
+        .note_for_owner_demo(&user.steam_id, demo_hash, "demo_notes.by_demo")
+        .await?;
     note.map(Json).ok_or(AppError::NotFound)
-}
-
-async fn load_own(
-    state: &AppState,
-    steam_id: &str,
-    demo_hash: &str,
-) -> AppResult<Option<NoteRecord>> {
-    let sql = format!(
-        "SELECT {NOTE_COLUMNS} FROM demo_notes WHERE owner_steam_id = $1 AND demo_hash = $2"
-    );
-    let note = log_db("read", "demo_notes.load_own", 0, async {
-        Ok(sqlx::query_as::<_, NoteRecord>(&sql)
-            .bind(steam_id)
-            .bind(demo_hash)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    Ok(note)
 }
 
 async fn upsert_note(
@@ -187,7 +118,10 @@ async fn upsert_note(
     let demo_hash = clean_hash(&path.demo_hash)?.to_string();
     require_object_payload(&body.payload)?;
     let visibility = Visibility::parse(&body.visibility)?;
-    let existing = load_own(&state, &user.steam_id, &demo_hash).await?;
+    let existing = state
+        .store
+        .note_for_owner_demo(&user.steam_id, &demo_hash, "demo_notes.load_own")
+        .await?;
     let existing_slug = existing.as_ref().and_then(|row| row.share_slug.clone());
 
     for attempt in 0..SLUG_ATTEMPTS {
@@ -203,38 +137,20 @@ async fn upsert_note(
             },
         )
         .await?;
-        let sql = format!(
-            r#"
-            INSERT INTO demo_notes (
-                id, demo_hash, owner_steam_id, visibility, team_id, share_slug, payload, version, created_at, updated_at
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, 1, NOW(), NOW())
-            ON CONFLICT (owner_steam_id, demo_hash) DO UPDATE
-            SET visibility = EXCLUDED.visibility,
-                team_id = EXCLUDED.team_id,
-                share_slug = EXCLUDED.share_slug,
-                payload = EXCLUDED.payload,
-                version = demo_notes.version + 1,
-                updated_at = NOW()
-            RETURNING {NOTE_COLUMNS}
-            "#
-        );
-        let inserted = log_sql("write", "demo_notes.upsert", 1, async {
-            sqlx::query_as::<_, NoteRecord>(&sql)
-                .bind(Uuid::new_v4())
-                .bind(&demo_hash)
-                .bind(&user.steam_id)
-                .bind(share.visibility.as_str())
-                .bind(share.team_id)
-                .bind(&share.share_slug)
-                .bind(&body.payload)
-                .fetch_one(&state.pool)
-                .await
-        })
-        .await;
+        let inserted = state
+            .store
+            .upsert_note(NoteWrite {
+                demo_hash: demo_hash.clone(),
+                owner_steam_id: user.steam_id.clone(),
+                visibility: share.visibility.as_str().to_string(),
+                team_id: share.team_id,
+                share_slug: share.share_slug,
+                payload: body.payload.clone(),
+            })
+            .await;
         match inserted {
             Ok(row) => return Ok(Json(row)),
-            Err(err) if is_unique_violation(&err) && attempt + 1 < SLUG_ATTEMPTS => continue,
+            Err(StoreWriteError::UniqueViolation) if attempt + 1 < SLUG_ATTEMPTS => continue,
             Err(err) => return Err(err.into()),
         }
     }
@@ -249,30 +165,13 @@ async fn delete_note(
     Path(path): Path<IdPath>,
 ) -> AppResult<StatusCode> {
     let user = current_user(&state, &jar).await?;
-    let owner = log_db("read", "demo_notes.owner", 0, async {
-        Ok(
-            sqlx::query_scalar::<_, String>("SELECT owner_steam_id FROM demo_notes WHERE id = $1")
-                .bind(path.id)
-                .fetch_optional(&state.pool)
-                .await?,
-        )
-    })
-    .await?;
-    let Some(owner) = owner else {
+    let Some(owner) = state.store.note_owner(path.id).await? else {
         return Err(AppError::NotFound);
     };
     if owner != user.steam_id {
         return Err(AppError::Forbidden);
     }
-    log_db("write", "demo_notes.delete", 1, async {
-        sqlx::query("DELETE FROM demo_notes WHERE id = $1 AND owner_steam_id = $2")
-            .bind(path.id)
-            .bind(&user.steam_id)
-            .execute(&state.pool)
-            .await?;
-        Ok(())
-    })
-    .await?;
+    state.store.delete_note(path.id, &user.steam_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -285,15 +184,7 @@ async fn shared_note(
     if slug.is_empty() {
         return Err(AppError::NotFound);
     }
-    let sql = format!("SELECT {NOTE_COLUMNS} FROM demo_notes WHERE share_slug = $1");
-    let note = log_db("read", "demo_notes.shared", 0, async {
-        Ok(sqlx::query_as::<_, NoteRecord>(&sql)
-            .bind(slug)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    let Some(note) = note else {
+    let Some(note) = state.store.note_by_slug(slug).await? else {
         return Err(AppError::NotFound);
     };
     authorize_share(&state, &jar, &note.visibility, note.team_id).await?;

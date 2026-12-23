@@ -61,10 +61,7 @@ fn note_payload(hash: &str) -> Value {
 
 #[tokio::test]
 async fn notes_crud_and_visibility_matrix() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!("skipping notes_crud_and_visibility_matrix: DATABASE_URL not set");
-        return;
-    };
+    let app = setup().await;
 
     let cookie_a = login(&app, USER_A, "User A").await;
     let cookie_b = login(&app, USER_B, "User B").await;
