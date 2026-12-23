@@ -1,7 +1,7 @@
 # How safe is it?
 
-This application lives only in your browser, which has its own advantages and disadvantages. 
+By default this analyzer lives in your browser. Parsing a `.dem`, drawing notes, and building a playbook stay on your machine, and the raw demo file is never uploaded or stored on a server.
 
-The best thing is that your data is as safe as you are - since nothing is uploaded to any external servers, your analyses and playbooks stay on your computer. You can share your stuff with friends or teammates by exporting & importing data explicitly, and nobody can access the data unless you share your JSONs with them.
+If this analyzer is connected to a backend and you sign in with Steam, notes and playbooks you choose to sync are stored for your account. You can keep them private, share them with a team, or share them with a link. Without a backend URL the analyzer stays fully offline and never shows cloud controls.
 
-Safety comes at a price though. You need to take care about your notes - backup your data frequently, since if your PC dies, your notes die too. At least, noone can break into your account and steal your stuff, right?
+Local storage still needs backups. Export a JSON copy from Settings so a cache wipe does not erase notes that were never synced.

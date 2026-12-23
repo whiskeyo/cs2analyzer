@@ -27,7 +27,11 @@ describe("FAQ_ITEMS", () => {
       "Which browsers work?",
       "What does pre-release mean?",
       "How do I report a bug or request a feature?",
+      "Is Steam login required, and does cloud sync upload my demo?",
+      "How do teams and sharing visibility work?",
+      "Does the server keep my demo during analysis?",
     ]);
+    expect(FAQ_ITEMS.some((item) => item.html.toLowerCase().includes("viewer"))).toBe(false);
     for (const item of FAQ_ITEMS) {
       expect(item.html).toContain(`<h3>${item.question}</h3>`);
       expect(item.html).not.toContain("react-markdown");
@@ -37,5 +41,25 @@ describe("FAQ_ITEMS", () => {
     expect(
       overview?.html.match(new RegExp(`<ul class="${FEATURE_LIST_CLASS}">`, "g")),
     ).toHaveLength(4);
+  });
+
+  it("keeps Polish cloud FAQ articles beside the English page", () => {
+    const polish = import.meta.glob<{ question: string; html: string }>(
+      "../../content/faq/pl/*.md",
+      { eager: true, import: "default" },
+    );
+    const questions = Object.keys(polish)
+      .sort((a, b) => a.localeCompare(b))
+      .map((path) => polish[path]?.question);
+    expect(questions).toEqual([
+      "Czy to jest bezpieczne?",
+      "Czy logowanie przez Steam jest wymagane i czy synchronizacja wysyła demo?",
+      "Jak działają drużyny i widoczność udostępniania?",
+      "Czy serwer przechowuje demo podczas analizy?",
+    ]);
+    for (const article of Object.values(polish)) {
+      expect(article.html.toLowerCase()).not.toContain("viewer");
+      expect(article.html).toContain(".dem");
+    }
   });
 });
