@@ -17,6 +17,7 @@ pub mod payload;
 pub mod playbooks;
 pub mod request_id;
 pub mod rooms;
+pub mod saved_rounds;
 pub mod teams;
 
 use std::sync::Arc;
@@ -76,11 +77,13 @@ pub fn router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(MAX_HTTP_BODY_BYTES));
 
     let room_routes = rooms::routes(state.config.max_room_payload_bytes);
+    let saved_round_routes = saved_rounds::routes(state.config.max_saved_round_bytes);
 
     Router::new()
         .route("/healthz", get(health::healthz))
         .merge(api)
         .merge(room_routes)
+        .merge(saved_round_routes)
         .layer(middleware::from_fn_with_state(
             state.clone(),
             origin::enforce_origin,

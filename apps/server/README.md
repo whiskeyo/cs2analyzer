@@ -136,5 +136,26 @@ the process over `MAX_TOTAL_RAM_MB` returns `507`. Caddy allows 32MB on
 | `GET` | `/ws/rooms/{id}` | Same access, plus the browser `Origin` check |
 
 The socket sends `room_snapshot` on connect, then host playback, drawings,
-pings, and join/leave events. A guest's playback message does not move the
+pings, chat, and join/leave events. Participant records include `displayName`,
+`avatarUrl`, and `isHost`. A guest's playback message does not move the
 room. HTTP mutations and the WebSocket upgrade both reject a foreign `Origin`.
+Room HTTP and WebSocket logs include `request_id` and `room_id`. Payload bytes
+are never logged.
+
+## Saved rounds
+
+Signed-in users can store selected rounds as gzip-compressed JSON slices.
+The slice keeps match metadata and only the chosen rounds. Raw `.dem` files
+are never stored.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MAX_SAVED_ROUND_MB` | `8` | Max compressed slice for one saved-round row |
+
+| Method | Path | Who |
+|---|---|---|
+| `POST` | `/api/v1/saved-rounds` | Signed-in owner |
+| `GET` | `/api/v1/saved-rounds` | Signed-in owner, plus team rows they can read |
+| `GET` | `/api/v1/saved-rounds/{id}` | Owner, or a caller allowed by visibility |
+| `DELETE` | `/api/v1/saved-rounds/{id}` | Owner |
+| `GET` | `/api/v1/shared/rounds/{slug}` | `link` is public; `team` needs a member; `private` is hidden |

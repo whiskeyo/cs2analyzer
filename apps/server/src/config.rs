@@ -5,9 +5,10 @@ use std::time::Duration;
 use url::Url;
 
 use crate::constants::{
-    DEFAULT_BIND_ADDR, DEFAULT_MAX_ROOM_PAYLOAD_MB, DEFAULT_MAX_TOTAL_RAM_MB,
-    DEFAULT_ROOM_IDLE_TTL_MIN, DEFAULT_STEAM_API_BASE_URL, DEFAULT_STEAM_OPENID_URL,
-    MAX_ROOM_IDLE_TTL_MIN, MAX_ROOM_IDLE_TTL_MS, MAX_ROOM_PAYLOAD_MB_LIMIT, MAX_TOTAL_RAM_MB_LIMIT,
+    DEFAULT_BIND_ADDR, DEFAULT_MAX_ROOM_PAYLOAD_MB, DEFAULT_MAX_SAVED_ROUND_MB,
+    DEFAULT_MAX_TOTAL_RAM_MB, DEFAULT_ROOM_IDLE_TTL_MIN, DEFAULT_STEAM_API_BASE_URL,
+    DEFAULT_STEAM_OPENID_URL, MAX_ROOM_IDLE_TTL_MIN, MAX_ROOM_IDLE_TTL_MS,
+    MAX_ROOM_PAYLOAD_MB_LIMIT, MAX_SAVED_ROUND_MB_LIMIT, MAX_TOTAL_RAM_MB_LIMIT,
     MIN_ROOM_IDLE_TTL_MIN, MIN_ROOM_IDLE_TTL_MS, MIN_ROOM_LIMIT_MB, MIN_SESSION_SECRET_BYTES,
 };
 use crate::error::{AppError, AppResult};
@@ -27,6 +28,7 @@ pub struct Config {
     pub max_room_payload_bytes: usize,
     pub max_total_ram_bytes: usize,
     pub room_idle_ttl: Duration,
+    pub max_saved_round_bytes: usize,
 }
 
 impl Config {
@@ -81,6 +83,13 @@ impl Config {
             ));
         }
         let room_idle_ttl = room_idle_ttl(&get)?;
+        let max_saved_round_mb = parse_u64(
+            &get,
+            "MAX_SAVED_ROUND_MB",
+            DEFAULT_MAX_SAVED_ROUND_MB,
+            MIN_ROOM_LIMIT_MB,
+            MAX_SAVED_ROUND_MB_LIMIT,
+        )?;
 
         Ok(Self {
             database_url,
@@ -95,6 +104,7 @@ impl Config {
             max_room_payload_bytes: mb_to_bytes(max_room_payload_mb)?,
             max_total_ram_bytes: mb_to_bytes(max_total_ram_mb)?,
             room_idle_ttl,
+            max_saved_round_bytes: mb_to_bytes(max_saved_round_mb)?,
         })
     }
 
@@ -272,6 +282,10 @@ mod tests {
         assert_eq!(
             config.room_idle_ttl,
             Duration::from_secs(DEFAULT_ROOM_IDLE_TTL_MIN * 60)
+        );
+        assert_eq!(
+            config.max_saved_round_bytes,
+            DEFAULT_MAX_SAVED_ROUND_MB as usize * 1024 * 1024
         );
         assert!(!config.cookie_secure());
         assert_eq!(
