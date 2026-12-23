@@ -41,10 +41,7 @@ fn playbook_payload(title: &str) -> Value {
 
 #[tokio::test]
 async fn playbooks_crud_visibility_and_payload_limit() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!("skipping playbooks_crud_visibility_and_payload_limit: DATABASE_URL not set");
-        return;
-    };
+    let app = setup().await;
 
     let cookie_a = login(&app, USER_A, "User A").await;
     let cookie_b = login(&app, USER_B, "User B").await;

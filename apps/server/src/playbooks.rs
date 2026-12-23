@@ -12,44 +12,18 @@ use axum::routing::{get, put};
 use axum::Json;
 use axum::Router;
 use axum_extra::extract::cookie::CookieJar;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::access::{authorize_share, resolve_share, Visibility};
 use crate::auth::routes::current_user;
 use crate::constants::{MAX_CLIENT_ID_LEN, MAX_MAP_NAME_LEN, MAX_PLAYBOOK_TITLE_LEN};
-use crate::db::{log_db, log_sql, DbRows};
 use crate::error::{AppError, AppResult};
-use crate::ids::is_unique_violation;
 use crate::payload::require_object_payload;
+use crate::store::{PlaybookRecord, PlaybookWrite, StoreWriteError};
 use crate::AppState;
 
-const PLAYBOOK_COLUMNS: &str = "id, client_id, owner_steam_id, title, map_name, visibility, team_id, share_slug, payload, version, created_at, updated_at";
-
 const SLUG_ATTEMPTS: usize = 5;
-
-#[derive(Debug, sqlx::FromRow, Serialize)]
-struct PlaybookRecord {
-    id: Uuid,
-    client_id: Option<String>,
-    owner_steam_id: String,
-    title: String,
-    map_name: Option<String>,
-    visibility: String,
-    team_id: Option<Uuid>,
-    share_slug: Option<String>,
-    payload: serde_json::Value,
-    version: i64,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-}
-
-impl DbRows for PlaybookRecord {
-    fn row_count(&self, _hint: u64) -> u64 {
-        1
-    }
-}
 
 #[derive(Serialize)]
 struct PlaybookList {
@@ -146,60 +120,11 @@ async fn list_playbooks(
     jar: CookieJar,
 ) -> AppResult<Json<PlaybookList>> {
     let user = current_user(&state, &jar).await?;
-    let sql = format!(
-        r#"
-        SELECT {PLAYBOOK_COLUMNS}
-        FROM playbooks
-        WHERE owner_steam_id = $1
-           OR (
-                visibility = 'team'
-                AND team_id IN (SELECT team_id FROM team_members WHERE steam_id = $1)
-           )
-        ORDER BY updated_at DESC, id ASC
-        "#
-    );
-    let playbooks = log_db("read", "playbooks.list", 0, async {
-        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
-            .bind(&user.steam_id)
-            .fetch_all(&state.pool)
-            .await?)
-    })
-    .await?;
+    let playbooks = state.store.list_playbooks(&user.steam_id).await?;
     Ok(Json(PlaybookList { playbooks }))
 }
 
-async fn find_by_client(
-    state: &AppState,
-    steam_id: &str,
-    client_id: &str,
-) -> AppResult<Option<PlaybookRecord>> {
-    let sql = format!(
-        "SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE owner_steam_id = $1 AND client_id = $2"
-    );
-    let row = log_db("read", "playbooks.by_client", 0, async {
-        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
-            .bind(steam_id)
-            .bind(client_id)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    Ok(row)
-}
-
-async fn find_by_id(state: &AppState, id: Uuid) -> AppResult<Option<PlaybookRecord>> {
-    let sql = format!("SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE id = $1");
-    let row = log_db("read", "playbooks.by_id", 0, async {
-        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    Ok(row)
-}
-
-struct PlaybookWrite<'a> {
+struct WriteArgs<'a> {
     state: &'a AppState,
     id: Uuid,
     steam_id: &'a str,
@@ -210,8 +135,8 @@ struct PlaybookWrite<'a> {
     insert: bool,
 }
 
-async fn write_playbook(write: PlaybookWrite<'_>) -> AppResult<PlaybookRecord> {
-    let PlaybookWrite {
+async fn write_playbook(write: WriteArgs<'_>) -> AppResult<PlaybookRecord> {
+    let WriteArgs {
         state,
         id,
         steam_id,
@@ -228,69 +153,26 @@ async fn write_playbook(write: PlaybookWrite<'_>) -> AppResult<PlaybookRecord> {
             None
         };
         let share = resolve_share(state, steam_id, book.visibility, team_id, slug_seed).await?;
+        let row = PlaybookWrite {
+            id,
+            client_id: book.client_id.clone(),
+            owner_steam_id: steam_id.to_string(),
+            title: book.title.clone(),
+            map_name: book.map_name.clone(),
+            visibility: share.visibility.as_str().to_string(),
+            team_id: share.team_id,
+            share_slug: share.share_slug,
+            payload: payload.clone(),
+        };
         let result = if insert {
-            let sql = format!(
-                r#"
-                INSERT INTO playbooks (
-                    id, client_id, owner_steam_id, title, map_name, visibility, team_id,
-                    share_slug, payload, version, created_at, updated_at
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, NOW(), NOW())
-                RETURNING {PLAYBOOK_COLUMNS}
-                "#
-            );
-            log_sql("write", "playbooks.insert", 1, async {
-                sqlx::query_as::<_, PlaybookRecord>(&sql)
-                    .bind(id)
-                    .bind(&book.client_id)
-                    .bind(steam_id)
-                    .bind(&book.title)
-                    .bind(&book.map_name)
-                    .bind(share.visibility.as_str())
-                    .bind(share.team_id)
-                    .bind(&share.share_slug)
-                    .bind(payload)
-                    .fetch_one(&state.pool)
-                    .await
-            })
-            .await
+            state.store.insert_playbook(row).await
         } else {
-            let sql = format!(
-                r#"
-                UPDATE playbooks
-                SET client_id = $2,
-                    title = $3,
-                    map_name = $4,
-                    visibility = $5,
-                    team_id = $6,
-                    share_slug = $7,
-                    payload = $8,
-                    version = version + 1,
-                    updated_at = NOW()
-                WHERE id = $1 AND owner_steam_id = $9
-                RETURNING {PLAYBOOK_COLUMNS}
-                "#
-            );
-            log_sql("write", "playbooks.update", 1, async {
-                sqlx::query_as::<_, PlaybookRecord>(&sql)
-                    .bind(id)
-                    .bind(&book.client_id)
-                    .bind(&book.title)
-                    .bind(&book.map_name)
-                    .bind(share.visibility.as_str())
-                    .bind(share.team_id)
-                    .bind(&share.share_slug)
-                    .bind(payload)
-                    .bind(steam_id)
-                    .fetch_one(&state.pool)
-                    .await
-            })
-            .await
+            state.store.update_playbook(row).await
         };
         match result {
-            Ok(row) => return Ok(row),
-            Err(err) if is_unique_violation(&err) && attempt + 1 < SLUG_ATTEMPTS => continue,
-            Err(err) if is_unique_violation(&err) => {
+            Ok(record) => return Ok(record),
+            Err(StoreWriteError::UniqueViolation) if attempt + 1 < SLUG_ATTEMPTS => continue,
+            Err(StoreWriteError::UniqueViolation) => {
                 return Err(AppError::BadRequest(
                     "client_id is already used".to_string(),
                 ));
@@ -311,8 +193,12 @@ async fn create_playbook(
     let user = current_user(&state, &jar).await?;
     let book = normalize(&body)?;
     if let Some(client_id) = book.client_id.as_deref() {
-        if let Some(existing) = find_by_client(&state, &user.steam_id, client_id).await? {
-            let row = write_playbook(PlaybookWrite {
+        if let Some(existing) = state
+            .store
+            .playbook_by_client(&user.steam_id, client_id)
+            .await?
+        {
+            let row = write_playbook(WriteArgs {
                 state: &state,
                 id: existing.id,
                 steam_id: &user.steam_id,
@@ -326,7 +212,7 @@ async fn create_playbook(
             return Ok((StatusCode::OK, Json(row)));
         }
     }
-    let row = write_playbook(PlaybookWrite {
+    let row = write_playbook(WriteArgs {
         state: &state,
         id: Uuid::new_v4(),
         steam_id: &user.steam_id,
@@ -348,13 +234,13 @@ async fn update_playbook(
 ) -> AppResult<Json<PlaybookRecord>> {
     let user = current_user(&state, &jar).await?;
     let book = normalize(&body)?;
-    let Some(existing) = find_by_id(&state, path.id).await? else {
+    let Some(existing) = state.store.playbook_by_id(path.id).await? else {
         return Err(AppError::NotFound);
     };
     if existing.owner_steam_id != user.steam_id {
         return Err(AppError::Forbidden);
     }
-    let row = write_playbook(PlaybookWrite {
+    let row = write_playbook(WriteArgs {
         state: &state,
         id: existing.id,
         steam_id: &user.steam_id,
@@ -374,21 +260,13 @@ async fn delete_playbook(
     Path(path): Path<IdPath>,
 ) -> AppResult<StatusCode> {
     let user = current_user(&state, &jar).await?;
-    let Some(existing) = find_by_id(&state, path.id).await? else {
+    let Some(existing) = state.store.playbook_by_id(path.id).await? else {
         return Err(AppError::NotFound);
     };
     if existing.owner_steam_id != user.steam_id {
         return Err(AppError::Forbidden);
     }
-    log_db("write", "playbooks.delete", 1, async {
-        sqlx::query("DELETE FROM playbooks WHERE id = $1 AND owner_steam_id = $2")
-            .bind(path.id)
-            .bind(&user.steam_id)
-            .execute(&state.pool)
-            .await?;
-        Ok(())
-    })
-    .await?;
+    state.store.delete_playbook(path.id, &user.steam_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -401,15 +279,7 @@ async fn shared_playbook(
     if slug.is_empty() {
         return Err(AppError::NotFound);
     }
-    let sql = format!("SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE share_slug = $1");
-    let row = log_db("read", "playbooks.shared", 0, async {
-        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
-            .bind(slug)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    let Some(row) = row else {
+    let Some(row) = state.store.playbook_by_slug(slug).await? else {
         return Err(AppError::NotFound);
     };
     authorize_share(&state, &jar, &row.visibility, row.team_id).await?;

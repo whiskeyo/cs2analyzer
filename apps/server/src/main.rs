@@ -21,7 +21,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let pool = connect_and_migrate(&config)
         .await
         .map_err(|err| err.to_string())?;
-    let app = router(AppState::new(config, pool));
+    let app = router(AppState::from_pool(config, pool));
     let listener = TcpListener::bind(bind_addr).await?;
     tracing::info!("listening on {bind_addr}");
     axum::serve(listener, app)

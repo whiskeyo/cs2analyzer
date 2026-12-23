@@ -48,13 +48,25 @@ named volume keeps container `node_modules` separate from the host.
 ## Tests
 
 ```bash
-export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
 cargo fmt --manifest-path apps/server/Cargo.toml --all -- --check
 cargo clippy --manifest-path apps/server/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path apps/server/Cargo.toml
 ```
 
-Integration tests talk to PostgreSQL and skip when `DATABASE_URL` is unset.
+`cargo test --manifest-path apps/server/Cargo.toml` runs the full handler,
+domain, and WebSocket suite against an in-memory store. PostgreSQL is not
+required.
+
+Set `DATABASE_URL` to also run the real Postgres integration tests (migrations,
+constraints, and SQL round-trips). GitHub Actions `Backend` keeps
+`DATABASE_URL` set so CI still verifies PostgreSQL:
+
+```bash
+export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
+cargo test --manifest-path apps/server/Cargo.toml
+```
+
+When `DATABASE_URL` is unset, those Postgres tests skip cleanly.
 
 Steam OpenID callback tests use a local mock of
 `openid.mode=check_authentication`.

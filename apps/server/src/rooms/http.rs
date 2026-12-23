@@ -103,14 +103,10 @@ async fn create_room(
                     "team_id is required when visibility is team".to_string(),
                 ));
             };
-            let exists = sqlx::query_scalar::<_, i32>("SELECT 1 FROM teams WHERE id = $1")
-                .bind(team_id)
-                .fetch_optional(&state.pool)
-                .await?;
-            if exists.is_none() {
+            if !state.store.team_exists(team_id).await? {
                 return Err(AppError::BadRequest("unknown team".to_string()));
             }
-            if !is_member(&state.pool, team_id, &user.steam_id).await? {
+            if !is_member(state.store.as_ref(), team_id, &user.steam_id).await? {
                 return Err(AppError::Forbidden);
             }
             Some(team_id)

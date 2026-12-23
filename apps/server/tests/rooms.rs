@@ -146,12 +146,7 @@ async fn until_kind(
 
 #[tokio::test]
 async fn room_lifecycle_round_trips_ram_and_frees_it_on_close() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!(
-            "skipping room_lifecycle_round_trips_ram_and_frees_it_on_close: DATABASE_URL not set"
-        );
-        return;
-    };
+    let app = setup().await;
     let host = login(&app, USER_A, "Host").await;
     let other = login(&app, USER_B, "Other").await;
 
@@ -280,12 +275,7 @@ async fn room_lifecycle_round_trips_ram_and_frees_it_on_close() {
 
 #[tokio::test]
 async fn payload_and_total_ram_limits() {
-    let Some((app, _lock)) =
-        setup_with(&[("MAX_ROOM_PAYLOAD_MB", "1"), ("MAX_TOTAL_RAM_MB", "1")]).await
-    else {
-        eprintln!("skipping payload_and_total_ram_limits: DATABASE_URL not set");
-        return;
-    };
+    let app = setup_with(&[("MAX_ROOM_PAYLOAD_MB", "1"), ("MAX_TOTAL_RAM_MB", "1")]).await;
     let host = login(&app, USER_A, "Host").await;
     let first = create_room(&app, &host, "link", None).await;
     let first_id = first["id"].as_str().expect("id");
@@ -350,12 +340,7 @@ async fn payload_and_total_ram_limits() {
 
 #[tokio::test]
 async fn payload_route_accepts_a_body_past_the_default_two_megabyte_limit() {
-    let Some((app, _lock)) =
-        setup_with(&[("MAX_ROOM_PAYLOAD_MB", "4"), ("MAX_TOTAL_RAM_MB", "4")]).await
-    else {
-        eprintln!("skipping payload_route_accepts_a_body_past_the_default_two_megabyte_limit: DATABASE_URL not set");
-        return;
-    };
+    let app = setup_with(&[("MAX_ROOM_PAYLOAD_MB", "4"), ("MAX_TOTAL_RAM_MB", "4")]).await;
     let host = login(&app, USER_A, "Host").await;
     let room = create_room(&app, &host, "link", None).await;
     let id = room["id"].as_str().expect("id");
@@ -385,12 +370,7 @@ async fn payload_route_accepts_a_body_past_the_default_two_megabyte_limit() {
 
 #[tokio::test]
 async fn link_room_is_public_and_team_room_requires_a_member() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!(
-            "skipping link_room_is_public_and_team_room_requires_a_member: DATABASE_URL not set"
-        );
-        return;
-    };
+    let app = setup().await;
     let host = login(&app, USER_A, "Host").await;
     let member = login(&app, USER_B, "Member").await;
     let outsider = login(&app, USER_C, "Outsider").await;
@@ -491,10 +471,7 @@ async fn link_room_is_public_and_team_room_requires_a_member() {
 
 #[tokio::test]
 async fn websocket_rejects_a_foreign_origin_and_syncs_host_events() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!("skipping websocket_rejects_a_foreign_origin_and_syncs_host_events: DATABASE_URL not set");
-        return;
-    };
+    let app = setup().await;
     let host_cookie = login(&app, USER_A, "Host").await;
     let room = create_room(&app, &host_cookie, "link", None).await;
     let id = room["id"].as_str().expect("id").to_string();
@@ -592,16 +569,12 @@ async fn websocket_rejects_a_foreign_origin_and_syncs_host_events() {
 
 #[tokio::test]
 async fn idle_ttl_evicts_the_room_frees_ram_and_notifies_sockets() {
-    let Some((app, _lock)) = setup_with(&[
+    let app = setup_with(&[
         ("MAX_ROOM_PAYLOAD_MB", "1"),
         ("MAX_TOTAL_RAM_MB", "1"),
         ("ROOM_IDLE_TTL_MS", "200"),
     ])
-    .await
-    else {
-        eprintln!("skipping idle_ttl_evicts_the_room_frees_ram_and_notifies_sockets: DATABASE_URL not set");
-        return;
-    };
+    .await;
     let host = login(&app, USER_A, "Host").await;
     let room = create_room(&app, &host, "link", None).await;
     let id = room["id"].as_str().expect("id").to_string();

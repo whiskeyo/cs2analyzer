@@ -23,9 +23,7 @@ fn create_body(visibility: &str, team_id: Option<&str>) -> serde_json::Value {
 
 #[tokio::test]
 async fn saved_rounds_enforce_visibility_and_never_store_raw_demo_bytes() {
-    let Some((app, _lock)) = setup().await else {
-        return;
-    };
+    let app = setup().await;
     let owner = login(&app, USER_A, "Owner").await;
     let member = login(&app, USER_B, "Member").await;
     let outsider = login(&app, USER_C, "Outsider").await;
@@ -169,9 +167,7 @@ async fn saved_rounds_enforce_visibility_and_never_store_raw_demo_bytes() {
 
 #[tokio::test]
 async fn saved_rounds_reject_oversized_or_non_gzip_payloads() {
-    let Some((app, _lock)) = setup_small().await else {
-        return;
-    };
+    let app = setup_small().await;
     let owner = login(&app, USER_A, "Owner").await;
     let raw = call(
         &app,
@@ -191,6 +187,6 @@ async fn saved_rounds_reject_oversized_or_non_gzip_payloads() {
     assert_eq!(raw.status(), StatusCode::BAD_REQUEST);
 }
 
-async fn setup_small() -> Option<(axum::Router, common::DbLock)> {
+async fn setup_small() -> axum::Router {
     common::setup_with(&[("MAX_SAVED_ROUND_MB", "1")]).await
 }

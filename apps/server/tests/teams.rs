@@ -9,10 +9,7 @@ use serde_json::json;
 
 #[tokio::test]
 async fn teams_crud_invite_join_and_permissions() {
-    let Some((app, _lock)) = setup().await else {
-        eprintln!("skipping teams_crud_invite_join_and_permissions: DATABASE_URL not set");
-        return;
-    };
+    let app = setup().await;
 
     let anonymous = call(&app, "GET", "/api/v1/teams", None, None, None).await;
     assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);

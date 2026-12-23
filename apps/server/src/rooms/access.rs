@@ -25,7 +25,7 @@ pub async fn ensure_room_access(
             let Some(user) = optional_user(state, jar).await? else {
                 return Err(AppError::Unauthorized);
             };
-            if is_member(&state.pool, team_id, &user.steam_id).await? {
+            if is_member(state.store.as_ref(), team_id, &user.steam_id).await? {
                 Ok(info)
             } else {
                 Err(AppError::Forbidden)

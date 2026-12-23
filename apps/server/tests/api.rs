@@ -1,49 +1,23 @@
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
+use std::sync::Arc;
+
 use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use cs2analyzer_server::config::Config;
-use cs2analyzer_server::{connect_and_migrate, router, AppState};
+use cs2analyzer_server::{router, AppState, InMemoryStore};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use sqlx::postgres::PgConnection;
-use sqlx::Connection;
 use tower::ServiceExt;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
-
-const DB_ADVISORY_LOCK: i64 = 7_654_321_098;
 
 const SESSION_SECRET: &str = "0123456789abcdef0123456789abcdef";
 const FRONTEND_ORIGIN: &str = "http://localhost:5173";
 const PUBLIC_BASE_URL: &str = "http://localhost:8080";
 const STEAM_ID: &str = "76561198000000000";
 
-fn database_url() -> Option<String> {
-    std::env::var("DATABASE_URL")
-        .ok()
-        .filter(|value| !value.is_empty())
-}
-
-struct DbLock {
-    _conn: PgConnection,
-}
-
-impl DbLock {
-    async fn acquire(database_url: &str) -> Self {
-        let mut conn = PgConnection::connect(database_url)
-            .await
-            .expect("lock connection");
-        sqlx::query("SELECT pg_advisory_lock($1)")
-            .bind(DB_ADVISORY_LOCK)
-            .execute(&mut conn)
-            .await
-            .expect("advisory lock");
-        Self { _conn: conn }
-    }
-}
-
-async fn setup(openid_url: &str, bypass: bool) -> Option<(axum::Router, sqlx::PgPool, DbLock)> {
+async fn setup(openid_url: &str, bypass: bool) -> axum::Router {
     setup_with(openid_url, bypass, None, None).await
 }
 
@@ -52,11 +26,11 @@ async fn setup_with(
     bypass: bool,
     steam_api_key: Option<&str>,
     steam_api_base_url: Option<&str>,
-) -> Option<(axum::Router, sqlx::PgPool, DbLock)> {
-    let database_url = database_url()?;
-    let lock = DbLock::acquire(&database_url).await;
+) -> axum::Router {
     let config = Config::from_map(|key| match key {
-        "DATABASE_URL" => Some(database_url.clone()),
+        "DATABASE_URL" => {
+            Some("postgres://cs2analyzer:cs2analyzer@127.0.0.1:5432/cs2analyzer".to_string())
+        }
         "SESSION_SECRET" => Some(SESSION_SECRET.to_string()),
         "PUBLIC_BASE_URL" => Some(PUBLIC_BASE_URL.to_string()),
         "FRONTEND_ORIGIN" => Some(FRONTEND_ORIGIN.to_string()),
@@ -68,13 +42,7 @@ async fn setup_with(
         _ => None,
     })
     .expect("test config");
-    let pool = connect_and_migrate(&config).await.expect("database");
-    sqlx::query("TRUNCATE sessions, users CASCADE")
-        .execute(&pool)
-        .await
-        .expect("truncate");
-    let app = router(AppState::new(config, pool.clone()));
-    Some((app, pool, lock))
+    router(AppState::new(config, Arc::new(InMemoryStore::new())))
 }
 
 async fn body_json(response: axum::response::Response) -> Value {
@@ -139,10 +107,7 @@ fn urlencoding_lite(value: &str) -> String {
 
 #[tokio::test]
 async fn healthz_checks_postgres() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping healthz_checks_postgres: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -160,10 +125,7 @@ async fn healthz_checks_postgres() {
 
 #[tokio::test]
 async fn api_health_is_ok() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping api_health_is_ok: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -181,10 +143,7 @@ async fn api_health_is_ok() {
 async fn steam_login_redirects_to_openid_provider() {
     let mock = MockServer::start().await;
     let openid = format!("{}/openid/login", mock.uri());
-    let Some((app, _, _lock)) = setup(&openid, false).await else {
-        eprintln!("skipping steam_login_redirects_to_openid_provider: DATABASE_URL not set");
-        return;
-    };
+    let app = setup(&openid, false).await;
 
     let response = app
         .oneshot(
@@ -216,10 +175,7 @@ async fn steam_callback_accepts_valid_assertion() {
         .mount(&mock)
         .await;
     let openid = format!("{}/openid/login", mock.uri());
-    let Some((app, _, _lock)) = setup(&openid, false).await else {
-        eprintln!("skipping steam_callback_accepts_valid_assertion: DATABASE_URL not set");
-        return;
-    };
+    let app = setup(&openid, false).await;
 
     let response = app
         .oneshot(
@@ -261,10 +217,7 @@ async fn steam_callback_rejects_forged_assertion() {
         .mount(&mock)
         .await;
     let openid = format!("{}/openid/login", mock.uri());
-    let Some((app, _, _lock)) = setup(&openid, false).await else {
-        eprintln!("skipping steam_callback_rejects_forged_assertion: DATABASE_URL not set");
-        return;
-    };
+    let app = setup(&openid, false).await;
 
     let response = app
         .oneshot(
@@ -284,10 +237,7 @@ async fn steam_callback_rejects_forged_assertion() {
 
 #[tokio::test]
 async fn steam_callback_rejects_missing_fields() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping steam_callback_rejects_missing_fields: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -303,10 +253,7 @@ async fn steam_callback_rejects_missing_fields() {
 
 #[tokio::test]
 async fn session_lifecycle_dev_login_me_logout() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", true).await else {
-        eprintln!("skipping session_lifecycle_dev_login_me_logout: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", true).await;
 
     let login = app
         .clone()
@@ -378,10 +325,7 @@ async fn session_lifecycle_dev_login_me_logout() {
 
 #[tokio::test]
 async fn me_without_session_is_unauthorized() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping me_without_session_is_unauthorized: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -397,10 +341,7 @@ async fn me_without_session_is_unauthorized() {
 
 #[tokio::test]
 async fn dev_login_is_absent_when_bypass_disabled() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping dev_login_is_absent_when_bypass_disabled: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -424,10 +365,7 @@ async fn dev_login_is_absent_when_bypass_disabled() {
 
 #[tokio::test]
 async fn cors_allows_frontend_origin_with_credentials() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping cors_allows_frontend_origin_with_credentials: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -458,10 +396,7 @@ async fn cors_allows_frontend_origin_with_credentials() {
 
 #[tokio::test]
 async fn cors_rejects_disallowed_origin() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping cors_rejects_disallowed_origin: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -484,10 +419,7 @@ async fn cors_rejects_disallowed_origin() {
 
 #[tokio::test]
 async fn mutating_route_rejects_foreign_origin() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", true).await else {
-        eprintln!("skipping mutating_route_rejects_foreign_origin: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", true).await;
 
     let response = app
         .oneshot(
@@ -524,10 +456,7 @@ fn looks_like_uuid(value: &str) -> bool {
 
 #[tokio::test]
 async fn generates_request_id_when_header_missing() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping generates_request_id_when_header_missing: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -545,10 +474,7 @@ async fn generates_request_id_when_header_missing() {
 
 #[tokio::test]
 async fn propagates_valid_incoming_request_id() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping propagates_valid_incoming_request_id: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -566,10 +492,7 @@ async fn propagates_valid_incoming_request_id() {
 
 #[tokio::test]
 async fn replaces_invalid_incoming_request_id() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping replaces_invalid_incoming_request_id: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -589,10 +512,7 @@ async fn replaces_invalid_incoming_request_id() {
 
 #[tokio::test]
 async fn cors_exposes_request_id_header() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", false).await else {
-        eprintln!("skipping cors_exposes_request_id_header: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", false).await;
 
     let response = app
         .oneshot(
@@ -641,12 +561,7 @@ async fn steam_callback_stores_persona_and_avatar() {
         .mount(&mock)
         .await;
     let openid = format!("{}/openid/login", mock.uri());
-    let Some((app, _, _lock)) =
-        setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await
-    else {
-        eprintln!("skipping steam_callback_stores_persona_and_avatar: DATABASE_URL not set");
-        return;
-    };
+    let app = setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await;
 
     let callback = app
         .clone()
@@ -695,12 +610,7 @@ async fn steam_callback_falls_back_when_web_api_fails() {
         .mount(&mock)
         .await;
     let openid = format!("{}/openid/login", mock.uri());
-    let Some((app, _, _lock)) =
-        setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await
-    else {
-        eprintln!("skipping steam_callback_falls_back_when_web_api_fails: DATABASE_URL not set");
-        return;
-    };
+    let app = setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await;
 
     let callback = app
         .clone()
@@ -736,10 +646,7 @@ async fn steam_callback_falls_back_when_web_api_fails() {
 
 #[tokio::test]
 async fn patch_me_updates_display_name() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", true).await else {
-        eprintln!("skipping patch_me_updates_display_name: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", true).await;
 
     let login = app
         .clone()
@@ -801,10 +708,7 @@ async fn patch_me_updates_display_name() {
 
 #[tokio::test]
 async fn patch_me_requires_session_and_valid_name() {
-    let Some((app, _, _lock)) = setup("http://127.0.0.1:9/openid/login", true).await else {
-        eprintln!("skipping patch_me_requires_session_and_valid_name: DATABASE_URL not set");
-        return;
-    };
+    let app = setup("http://127.0.0.1:9/openid/login", true).await;
 
     let unauthorized = app
         .clone()

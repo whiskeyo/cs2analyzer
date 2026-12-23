@@ -18,60 +18,14 @@ use crate::constants::{
     MAX_MAP_NAME_LEN, MAX_SAVED_ROUND_NUMBERS, MAX_SAVED_ROUND_TITLE_LEN,
     SAVED_ROUND_HTTP_OVERHEAD_BYTES,
 };
-use crate::db::{log_db, log_sql, DbRows};
 use crate::error::{AppError, AppResult};
-use crate::ids::is_unique_violation;
 use crate::membership::is_member;
 use crate::request_id::RequestLog;
+use crate::store::{SavedRoundRecord, SavedRoundSummary, SavedRoundWrite, StoreWriteError};
 use crate::AppState;
 
 const SLUG_ATTEMPTS: usize = 5;
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
-
-const LIST_COLUMNS: &str =
-    "id, owner_id, team_id, visibility, share_slug, title, map_name, round_numbers, created_at, updated_at";
-const FULL_COLUMNS: &str = "id, owner_id, team_id, visibility, share_slug, title, map_name, round_numbers, payload_gzip, created_at, updated_at";
-
-#[derive(Debug, sqlx::FromRow, Serialize)]
-struct SavedRoundSummary {
-    id: Uuid,
-    owner_id: String,
-    team_id: Option<Uuid>,
-    visibility: String,
-    share_slug: Option<String>,
-    title: String,
-    map_name: String,
-    round_numbers: Vec<i32>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-}
-
-impl DbRows for SavedRoundSummary {
-    fn row_count(&self, _hint: u64) -> u64 {
-        1
-    }
-}
-
-#[derive(Debug, sqlx::FromRow)]
-struct SavedRoundRecord {
-    id: Uuid,
-    owner_id: String,
-    team_id: Option<Uuid>,
-    visibility: String,
-    share_slug: Option<String>,
-    title: String,
-    map_name: String,
-    round_numbers: Vec<i32>,
-    payload_gzip: Vec<u8>,
-    created_at: DateTime<Utc>,
-    updated_at: DateTime<Utc>,
-}
-
-impl DbRows for SavedRoundRecord {
-    fn row_count(&self, _hint: u64) -> u64 {
-        1
-    }
-}
 
 #[derive(Serialize)]
 struct SavedRoundList {
@@ -166,37 +120,26 @@ async fn create_saved_round(
 
     for attempt in 0..SLUG_ATTEMPTS {
         let share = resolve_share(&state, &user.steam_id, visibility, body.team_id, None).await?;
-        let id = Uuid::new_v4();
-        let inserted = log_sql("write", "saved_rounds.insert", 1, async {
-            sqlx::query_as::<_, SavedRoundRecord>(&format!(
-                r#"
-                INSERT INTO saved_rounds (
-                    id, owner_id, team_id, visibility, share_slug, title, map_name,
-                    round_numbers, payload_gzip, created_at, updated_at
-                )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
-                RETURNING {FULL_COLUMNS}
-                "#
-            ))
-            .bind(id)
-            .bind(&user.steam_id)
-            .bind(share.team_id)
-            .bind(share.visibility.as_str())
-            .bind(&share.share_slug)
-            .bind(&title)
-            .bind(&map_name)
-            .bind(&round_numbers)
-            .bind(&payload)
-            .fetch_one(&state.pool)
-            .await
-        })
-        .await;
+        let inserted = state
+            .store
+            .insert_saved_round(SavedRoundWrite {
+                id: Uuid::new_v4(),
+                owner_id: user.steam_id.clone(),
+                team_id: share.team_id,
+                visibility: share.visibility.as_str().to_string(),
+                share_slug: share.share_slug,
+                title: title.clone(),
+                map_name: map_name.clone(),
+                round_numbers: round_numbers.clone(),
+                payload_gzip: payload.clone(),
+            })
+            .await;
         match inserted {
             Ok(row) => {
                 log_saved(&log, "create", Some(row.id));
                 return Ok((StatusCode::CREATED, Json(record_body(row))));
             }
-            Err(err) if is_unique_violation(&err) && attempt + 1 < SLUG_ATTEMPTS => continue,
+            Err(StoreWriteError::UniqueViolation) if attempt + 1 < SLUG_ATTEMPTS => continue,
             Err(err) => return Err(err.into()),
         }
     }
@@ -212,25 +155,7 @@ async fn list_saved_rounds(
 ) -> AppResult<Json<SavedRoundList>> {
     let user = current_user(&state, &jar).await?;
     mark_user(&log, &user.steam_id);
-    let sql = format!(
-        r#"
-        SELECT {LIST_COLUMNS}
-        FROM saved_rounds
-        WHERE owner_id = $1
-           OR (
-                visibility = 'team'
-                AND team_id IN (SELECT team_id FROM team_members WHERE steam_id = $1)
-           )
-        ORDER BY updated_at DESC, id ASC
-        "#
-    );
-    let saved_rounds = log_db("read", "saved_rounds.list", 0, async {
-        Ok(sqlx::query_as::<_, SavedRoundSummary>(&sql)
-            .bind(&user.steam_id)
-            .fetch_all(&state.pool)
-            .await?)
-    })
-    .await?;
+    let saved_rounds = state.store.list_saved_rounds(&user.steam_id).await?;
     log_saved(&log, "list", None);
     Ok(Json(SavedRoundList { saved_rounds }))
 }
@@ -264,30 +189,16 @@ async fn delete_saved_round(
 ) -> AppResult<StatusCode> {
     let user = current_user(&state, &jar).await?;
     mark_user(&log, &user.steam_id);
-    let owner = log_db("read", "saved_rounds.owner", 0, async {
-        Ok(
-            sqlx::query_scalar::<_, String>("SELECT owner_id FROM saved_rounds WHERE id = $1")
-                .bind(path.id)
-                .fetch_optional(&state.pool)
-                .await?,
-        )
-    })
-    .await?;
-    let Some(owner) = owner else {
+    let Some(owner) = state.store.saved_round_owner(path.id).await? else {
         return Err(AppError::NotFound);
     };
     if owner != user.steam_id {
         return Err(AppError::Forbidden);
     }
-    log_db("write", "saved_rounds.delete", 1, async {
-        sqlx::query("DELETE FROM saved_rounds WHERE id = $1 AND owner_id = $2")
-            .bind(path.id)
-            .bind(&user.steam_id)
-            .execute(&state.pool)
-            .await?;
-        Ok(())
-    })
-    .await?;
+    state
+        .store
+        .delete_saved_round(path.id, &user.steam_id)
+        .await?;
     log_saved(&log, "delete", Some(path.id));
     Ok(StatusCode::NO_CONTENT)
 }
@@ -302,15 +213,7 @@ async fn shared_saved_round(
     if slug.is_empty() {
         return Err(AppError::NotFound);
     }
-    let sql = format!("SELECT {FULL_COLUMNS} FROM saved_rounds WHERE share_slug = $1");
-    let row = log_db("read", "saved_rounds.shared", 0, async {
-        Ok(sqlx::query_as::<_, SavedRoundRecord>(&sql)
-            .bind(slug)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    let Some(row) = row else {
+    let Some(row) = state.store.saved_round_by_slug(slug).await? else {
         return Err(AppError::NotFound);
     };
     authorize_share(&state, &jar, &row.visibility, row.team_id).await?;
@@ -319,15 +222,11 @@ async fn shared_saved_round(
 }
 
 async fn load_full(state: &AppState, id: Uuid) -> AppResult<SavedRoundRecord> {
-    let sql = format!("SELECT {FULL_COLUMNS} FROM saved_rounds WHERE id = $1");
-    let row = log_db("read", "saved_rounds.by_id", 0, async {
-        Ok(sqlx::query_as::<_, SavedRoundRecord>(&sql)
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?)
-    })
-    .await?;
-    row.ok_or(AppError::NotFound)
+    state
+        .store
+        .saved_round_by_id(id)
+        .await?
+        .ok_or(AppError::NotFound)
 }
 
 async fn authorize_saved_round(
@@ -348,7 +247,7 @@ async fn authorize_saved_round(
         let Some(steam_id) = steam_id else {
             return Err(AppError::Unauthorized);
         };
-        if is_member(&state.pool, team_id, steam_id).await? {
+        if is_member(state.store.as_ref(), team_id, steam_id).await? {
             return Ok(());
         }
         return Err(AppError::Forbidden);

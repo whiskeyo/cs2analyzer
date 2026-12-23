@@ -3,7 +3,6 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::Serialize;
 
-use crate::db;
 use crate::AppState;
 
 #[derive(Serialize)]
@@ -16,7 +15,9 @@ pub async fn api_health() -> Json<HealthBody> {
 }
 
 pub async fn healthz(State(state): State<AppState>) -> Result<Json<HealthBody>, StatusCode> {
-    db::ping(&state.pool)
+    state
+        .store
+        .ping()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     Ok(Json(HealthBody { status: "ok" }))

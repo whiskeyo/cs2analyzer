@@ -18,6 +18,7 @@ pub mod playbooks;
 pub mod request_id;
 pub mod rooms;
 pub mod saved_rounds;
+pub mod store;
 pub mod teams;
 
 use std::sync::Arc;
@@ -30,25 +31,30 @@ use sqlx::PgPool;
 
 use crate::config::Config;
 use crate::constants::MAX_HTTP_BODY_BYTES;
+pub use store::{InMemoryStore, PostgresStore, Store};
 
 #[derive(Clone)]
 pub struct AppState {
     pub config: Arc<Config>,
-    pub pool: PgPool,
+    pub store: Arc<dyn Store>,
     pub http: reqwest::Client,
     pub rooms: Arc<rooms::RoomStore>,
 }
 
 impl AppState {
-    pub fn new(config: Config, pool: PgPool) -> Self {
+    pub fn new(config: Config, store: Arc<dyn Store>) -> Self {
         let config = Arc::new(config);
         let rooms = rooms::start(&config);
         Self {
             config,
-            pool,
+            store,
             http: reqwest::Client::new(),
             rooms,
         }
+    }
+
+    pub fn from_pool(config: Config, pool: PgPool) -> Self {
+        Self::new(config, Arc::new(PostgresStore::new(pool)))
     }
 }
 

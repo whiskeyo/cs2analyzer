@@ -14,7 +14,7 @@ use crate::auth::session::{
 };
 use crate::auth::steam::fetch_profile;
 use crate::constants::{MAX_DISPLAY_NAME_CHARS, MIN_DISPLAY_NAME_CHARS};
-use crate::db::{self, User};
+use crate::db::User;
 use crate::error::{AppError, AppResult};
 use crate::request_id::RequestLog;
 use crate::AppState;
@@ -67,15 +67,19 @@ pub async fn steam_callback(
     verify_assertion(&state.http, &state.config.steam_openid_url, &params).await?;
     let profile = fetch_profile(&state.http, &state.config, &steam_id).await?;
     let user = if profile.from_steam_api {
-        db::upsert_user(
-            &state.pool,
-            &steam_id,
-            &profile.display_name,
-            profile.avatar_url.as_deref(),
-        )
-        .await?
+        state
+            .store
+            .upsert_user(
+                &steam_id,
+                &profile.display_name,
+                profile.avatar_url.as_deref(),
+            )
+            .await?
     } else {
-        db::upsert_user_preserving_profile(&state.pool, &steam_id, &profile.display_name).await?
+        state
+            .store
+            .upsert_user_preserving_profile(&steam_id, &profile.display_name)
+            .await?
     };
     log.set_user_id(&user.steam_id);
     let (jar, _) = issue_session(&state, jar, &user.steam_id).await?;
@@ -101,7 +105,10 @@ pub async fn patch_me(
     let user = current_user(&state, &jar).await?;
     log.set_user_id(&user.steam_id);
     let display_name = normalize_display_name(&body.display_name)?;
-    let updated = db::update_display_name(&state.pool, &user.steam_id, &display_name).await?;
+    let updated = state
+        .store
+        .update_display_name(&user.steam_id, &display_name)
+        .await?;
     Ok(Json(updated.into()))
 }
 
@@ -112,10 +119,10 @@ pub async fn logout(
 ) -> AppResult<impl IntoResponse> {
     if let Some(token) = token_from_jar(&jar) {
         let token_hash = hash_session_token(&state.config.session_secret, &token)?;
-        if let Some(user) = db::user_for_session(&state.pool, &token_hash).await? {
+        if let Some(user) = state.store.user_for_session(&token_hash).await? {
             log.set_user_id(&user.steam_id);
         }
-        db::delete_session(&state.pool, &token_hash).await?;
+        state.store.delete_session(&token_hash).await?;
     }
     let jar = jar.add(clear_session_cookie(&state.config));
     Ok((jar, StatusCode::NO_CONTENT))
@@ -139,7 +146,10 @@ pub async fn dev_login(
             "steam_id and display_name are required".to_string(),
         ));
     }
-    let user = db::upsert_user(&state.pool, steam_id, display_name, None).await?;
+    let user = state
+        .store
+        .upsert_user(steam_id, display_name, None)
+        .await?;
     log.set_user_id(&user.steam_id);
     let (jar, _) = issue_session(&state, jar, &user.steam_id).await?;
     Ok((jar, Json(MeResponse::from(user))))
@@ -152,7 +162,7 @@ async fn issue_session(
 ) -> AppResult<(CookieJar, String)> {
     let token = generate_session_token();
     let token_hash = hash_session_token(&state.config.session_secret, &token)?;
-    db::insert_session(&state.pool, &token_hash, steam_id).await?;
+    state.store.insert_session(&token_hash, steam_id).await?;
     Ok((jar.add(session_cookie(&state.config, &token)), token))
 }
 
@@ -161,7 +171,7 @@ pub async fn optional_user(state: &AppState, jar: &CookieJar) -> AppResult<Optio
         return Ok(None);
     };
     let token_hash = hash_session_token(&state.config.session_secret, &token)?;
-    db::user_for_session(&state.pool, &token_hash).await
+    state.store.user_for_session(&token_hash).await
 }
 
 pub async fn current_user(state: &AppState, jar: &CookieJar) -> AppResult<User> {
