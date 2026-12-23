@@ -17,8 +17,8 @@ Requirements: Rust 1.87+, PostgreSQL 16, and a copy of `.env.example`.
 cp apps/server/.env.example apps/server/.env
 # edit SESSION_SECRET and DATABASE_URL
 
-# start only Postgres (or use docker-compose.dev.yml)
-docker compose -f apps/server/docker-compose.dev.yml up -d postgres
+# start only Postgres (or use the root docker-compose.dev.yml)
+docker compose -f docker-compose.dev.yml up -d postgres
 
 export DATABASE_URL=postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
 export SESSION_SECRET=dev-session-secret-min-32-bytes!!
@@ -34,12 +34,16 @@ The API listens on `BIND_ADDR` (default `0.0.0.0:8080`). With
 without talking to Steam. That flag defaults to `false` and must stay off in
 production.
 
-Frictionless Compose stack (Postgres + backend, ports on localhost, dev login
-enabled):
+Frictionless Compose stack (Postgres + backend + Vite, ports on localhost, dev
+login enabled):
 
 ```bash
-docker compose -f apps/server/docker-compose.dev.yml up --build
+docker compose -f docker-compose.dev.yml up --build
 ```
+
+The `web` service runs the Vite dev server on `http://localhost:5173` with
+`VITE_API_URL=http://localhost:8080` and `VITE_DEV_AUTH=true` by default. A
+named volume keeps container `node_modules` separate from the host.
 
 ## Tests
 
