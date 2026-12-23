@@ -42,6 +42,7 @@ describe("renderApp", () => {
       "/faq": "What is CS2 Analyzer?",
       "/rating": "How it is calculated",
       "/contact": "Steam profile",
+      "/shared": "Open a shared playbook or note",
     };
     for (const path of PRERENDER_PATHS) {
       const html = renderToString(renderApp(path));

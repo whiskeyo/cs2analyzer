@@ -13,6 +13,7 @@ import { PlaybookCanvas } from "@/components/playbook/PlaybookCanvas";
 import { PlaybookEmpty } from "@/components/playbook/PlaybookEmpty";
 import { PlaybookPdfExportDialog } from "@/components/playbook/PlaybookPdfExportDialog";
 import { PlaybookStratPanel } from "@/components/playbook/PlaybookStratPanel";
+import { PlaybookCloudBar } from "@/components/cloud/PlaybookCloudBar";
 import { PlaybookTree } from "@/components/playbook/PlaybookTree";
 import { TokenPalette } from "@/components/playbook/TokenPalette";
 import { downloadPlaybookPdf } from "@/lib/export/exportPlaybook";
@@ -455,6 +456,7 @@ export function Playbook() {
           <div {...treeResize.handleProps} />
           <h2>Playbooks</h2>
           <p className="playbook-lead">Maps, then named books. Drawings stay on this machine.</p>
+          <PlaybookCloudBar book={book ?? null} />
           {loadError ? <p className="error">{loadError}</p> : null}
           {exportError ? <p className="error">{exportError}</p> : null}
           {saveError ? (

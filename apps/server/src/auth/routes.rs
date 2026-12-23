@@ -156,10 +156,16 @@ async fn issue_session(
     Ok((jar.add(session_cookie(&state.config, &token)), token))
 }
 
-async fn current_user(state: &AppState, jar: &CookieJar) -> AppResult<User> {
-    let token = token_from_jar(jar).ok_or(AppError::Unauthorized)?;
+pub async fn optional_user(state: &AppState, jar: &CookieJar) -> AppResult<Option<User>> {
+    let Some(token) = token_from_jar(jar) else {
+        return Ok(None);
+    };
     let token_hash = hash_session_token(&state.config.session_secret, &token)?;
-    db::user_for_session(&state.pool, &token_hash)
+    db::user_for_session(&state.pool, &token_hash).await
+}
+
+pub async fn current_user(state: &AppState, jar: &CookieJar) -> AppResult<User> {
+    optional_user(state, jar)
         .await?
         .ok_or(AppError::Unauthorized)
 }

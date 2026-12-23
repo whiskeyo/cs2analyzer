@@ -114,8 +114,7 @@ describe("Header", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(/backward compatible/);
     expect(screen.queryByRole("button", { name: "Add demo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New demo" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Export notes" })).not.toBeInTheDocument();
 
     await openSettings();
@@ -177,8 +176,10 @@ describe("Header", () => {
     expect(screen.getByText(/Mirage · match\.dem · 1 kills/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add demo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New demo" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "Export CSV" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Export PDF" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stats timeline" })).not.toBeInTheDocument();
     await openSettings();
     expect(screen.getByRole("button", { name: "Export notes" })).toBeEnabled();
@@ -195,12 +196,13 @@ describe("Header", () => {
     expect(state.close).toHaveBeenCalledTimes(2);
   });
 
-  it("disables CSV export in aggregated view", () => {
+  it("disables CSV export in aggregated view", async () => {
     const state = viewerState(true);
     vi.mocked(useApp).mockReturnValue(state as unknown as ReturnType<typeof useApp>);
     renderHeader();
-    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Export PDF" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "Export CSV" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Export PDF" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Stats timeline" })).not.toBeInTheDocument();
   });
 
@@ -208,7 +210,8 @@ describe("Header", () => {
     const state = viewerState(false);
     vi.mocked(useApp).mockReturnValue(state as unknown as ReturnType<typeof useApp>);
     renderHeader();
-    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Export CSV" }));
     expect(downloadBlob).toHaveBeenCalledWith(
       "match-stats.csv",
       "text/csv",
@@ -221,7 +224,8 @@ describe("Header", () => {
     vi.mocked(useApp).mockReturnValue(state as unknown as ReturnType<typeof useApp>);
     vi.mocked(downloadMatchPdf).mockClear();
     renderHeader();
-    await userEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Export PDF" }));
     await waitFor(() => expect(downloadMatchPdf).toHaveBeenCalledTimes(1));
     expect(downloadMatchPdf).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -266,8 +270,7 @@ describe("Header", () => {
     renderHeader("/playbook");
     expect(screen.queryByRole("button", { name: "Add demo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New demo" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Mirage · match\.dem/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Playbook" })).toHaveAttribute("aria-current", "page");
   });
@@ -277,7 +280,7 @@ describe("Header", () => {
     renderHeader("/rating");
     expect(screen.queryByRole("button", { name: "Add demo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New demo" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Mirage · match\.dem/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Rating" })).toHaveAttribute("aria-current", "page");
   });
@@ -287,8 +290,7 @@ describe("Header", () => {
     renderHeader("/faq");
     expect(screen.queryByRole("button", { name: "Add demo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New demo" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Mirage · match\.dem/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("aria-current", "page");
   });
@@ -298,8 +300,7 @@ describe("Header", () => {
     renderHeader("/contact");
     expect(screen.queryByRole("button", { name: "Add demo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New demo" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Export PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Mirage · match\.dem/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("aria-current", "page");
   });

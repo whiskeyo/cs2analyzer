@@ -14,7 +14,7 @@
 	}
 
 	request_body {
-		max_size 2MB
+		max_size 3MB
 	}
 
 	@backend path /api/* /ws/* /healthz

@@ -8,6 +8,7 @@ import { analyzerNotesLive, notesForAnalyzerSession } from "@/lib/notes";
 import { isAggregatedView, isMultiDemoSeries } from "@/lib/parse/seriesMode";
 import { Action } from "./Action";
 import { Review } from "./Review";
+import { NotesCloudBar } from "@/components/cloud/NotesCloudBar";
 import { Notes } from "./Notes";
 import { Economy } from "./Economy";
 import { RoundList } from "./RoundList";
@@ -159,6 +160,19 @@ export const Sidebar = memo(function Sidebar() {
               onSelectTeam={view.selectReviewTeam}
             />
           ))}
+        {activeTab === "notes" && notesLive && session.demo ? (
+          <NotesCloudBar
+            demo={session.demo}
+            tick={tick}
+            notes={notes}
+            overlay={{
+              summaryFilter: review.summaryFilter,
+              floorMode: review.floorMode,
+              paletteId: review.paletteId,
+              color: review.color,
+            }}
+          />
+        ) : null}
         {activeTab === "notes" && (
           <Notes
             replay={replay}

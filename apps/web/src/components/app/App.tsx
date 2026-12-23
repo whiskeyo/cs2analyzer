@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router";
+import { AuthProvider } from "@/lib/cloud/auth";
 import { AppStateProvider, useApp } from "@/lib/state/appState";
 import type { CreateWorker } from "@/lib/parse/useDemoSession";
 import { applyPageMeta } from "@/lib/app/pageMeta";
@@ -16,6 +17,7 @@ import { Home } from "@/pages/Home";
 import { Rating } from "@/pages/Rating";
 import { NotFound } from "@/pages/NotFound";
 import { Playbook } from "@/pages/Playbook";
+import { Shared } from "@/pages/Shared";
 import { Tutorial } from "@/pages/Tutorial";
 
 const LayoutsApp = import.meta.env.DEV
@@ -83,6 +85,7 @@ function AppRoutes() {
         <Route path={ROUTES.faq.slice(1)} element={<Faq />} />
         <Route path={ROUTES.rating.slice(1)} element={<Rating />} />
         <Route path={ROUTES.contact.slice(1)} element={<Contact />} />
+        <Route path={ROUTES.shared.slice(1)} element={<Shared />} />
         {import.meta.env.DEV && LayoutsApp != null ? (
           <Route
             path={ROUTES.layouts.slice(1)}
@@ -102,9 +105,11 @@ function AppRoutes() {
 /** Router-agnostic tree. Browser hydrates this; prerender wraps it in `StaticRouter`. */
 export function AppShell({ createWorker }: { createWorker?: CreateWorker } = {}) {
   return (
-    <AppStateProvider createWorker={createWorker}>
-      <AppRoutes />
-    </AppStateProvider>
+    <AuthProvider>
+      <AppStateProvider createWorker={createWorker}>
+        <AppRoutes />
+      </AppStateProvider>
+    </AuthProvider>
   );
 }
 
