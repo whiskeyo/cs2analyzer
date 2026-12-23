@@ -8,14 +8,27 @@ export interface LivePlayback {
 export interface LiveParticipant {
   connection_id: string;
   steam_id: string | null;
-  display_name: string;
-  host: boolean;
+  displayName: string;
+  avatarUrl: string | null;
+  isHost: boolean;
 }
 
 export interface LivePing {
   x: number;
   y: number;
   at: number;
+}
+
+export interface LiveChatMessage {
+  id: string;
+  connection_id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  isHost: boolean;
+  text: string;
+  sentAt: number;
+  round: number | null;
+  tick: number | null;
 }
 
 export type LiveDrawing = Record<string, unknown>;
@@ -28,20 +41,28 @@ export type ServerEvent =
       drawing_round: number;
       pings: LivePing[];
       participants: LiveParticipant[];
+      chat: LiveChatMessage[];
     }
   | ({ kind: "playback" } & LivePlayback)
   | { kind: "drawings"; round: number; drawings: LiveDrawing[] }
   | { kind: "drawings_cleared"; round: number }
   | { kind: "ping"; ping: LivePing }
   | { kind: "participant_joined"; participant: LiveParticipant }
-  | { kind: "participant_left"; connection_id: string }
+  | { kind: "participant_left"; connection_id: string; participant: LiveParticipant | null }
+  | { kind: "chat_message"; message: LiveChatMessage }
   | { kind: "room_closed"; reason: string };
 
 export type ClientMessage =
   | ({ kind: "playback" } & LivePlayback)
   | { kind: "drawings"; round: number; drawings: LiveDrawing[] }
   | { kind: "clear_drawings"; round: number }
-  | { kind: "ping"; ping: LivePing };
+  | { kind: "ping"; ping: LivePing }
+  | {
+      kind: "chat_message";
+      text: string;
+      round: number | null;
+      tick: number | null;
+    };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -66,14 +87,45 @@ function asPlayback(value: Record<string, unknown>): LivePlayback | null {
 
 function asParticipant(value: unknown): LiveParticipant | null {
   if (!isRecord(value)) return null;
-  if (typeof value.connection_id !== "string" || typeof value.display_name !== "string") {
+  const displayName =
+    typeof value.displayName === "string"
+      ? value.displayName
+      : typeof value.display_name === "string"
+        ? value.display_name
+        : null;
+  if (typeof value.connection_id !== "string" || displayName == null) {
     return null;
   }
+  const avatarUrl =
+    typeof value.avatarUrl === "string"
+      ? value.avatarUrl
+      : typeof value.avatar_url === "string"
+        ? value.avatar_url
+        : null;
   return {
     connection_id: value.connection_id,
     steam_id: typeof value.steam_id === "string" ? value.steam_id : null,
-    display_name: value.display_name,
-    host: value.host === true,
+    displayName,
+    avatarUrl,
+    isHost: value.isHost === true || value.host === true,
+  };
+}
+
+function asChat(value: unknown): LiveChatMessage | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== "string" || typeof value.connection_id !== "string") return null;
+  if (typeof value.displayName !== "string" || typeof value.text !== "string") return null;
+  if (typeof value.sentAt !== "number") return null;
+  return {
+    id: value.id,
+    connection_id: value.connection_id,
+    displayName: value.displayName,
+    avatarUrl: typeof value.avatarUrl === "string" ? value.avatarUrl : null,
+    isHost: value.isHost === true,
+    text: value.text,
+    sentAt: value.sentAt,
+    round: typeof value.round === "number" ? value.round : null,
+    tick: typeof value.tick === "number" ? value.tick : null,
   };
 }
 
@@ -111,6 +163,9 @@ export function parseServerEvent(raw: string): ServerEvent | null {
       const pings = Array.isArray(parsed.pings)
         ? parsed.pings.map(asPing).filter((item) => item != null)
         : [];
+      const chat = Array.isArray(parsed.chat)
+        ? parsed.chat.map(asChat).filter((item) => item != null)
+        : [];
       return {
         kind: "room_snapshot",
         playback,
@@ -118,6 +173,7 @@ export function parseServerEvent(raw: string): ServerEvent | null {
         drawing_round: typeof parsed.drawing_round === "number" ? parsed.drawing_round : 0,
         pings,
         participants,
+        chat,
       };
     }
     case "playback": {
@@ -145,8 +201,16 @@ export function parseServerEvent(raw: string): ServerEvent | null {
     }
     case "participant_left":
       return typeof parsed.connection_id === "string"
-        ? { kind: "participant_left", connection_id: parsed.connection_id }
+        ? {
+            kind: "participant_left",
+            connection_id: parsed.connection_id,
+            participant: asParticipant(parsed.participant),
+          }
         : null;
+    case "chat_message": {
+      const message = asChat(parsed.message);
+      return message ? { kind: "chat_message", message } : null;
+    }
     case "room_closed":
       return {
         kind: "room_closed",

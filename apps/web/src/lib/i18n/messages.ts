@@ -109,6 +109,16 @@ export interface ChromeMessages {
     liveMissing: string;
     liveDenied: string;
     liveSignIn: string;
+    liveChat: string;
+    liveChatClose: string;
+    liveChatSend: string;
+    liveChatPlaceholder: string;
+    liveHostBadge: string;
+    saveRounds: string;
+    saveRoundsConfirm: string;
+    savedRoundTitle: string;
+    savedRoundPick: string;
+    savedRoundDelete: string;
   };
   header: {
     export: string;
@@ -228,6 +238,16 @@ export const en = {
     liveMissing: "This live session is not available.",
     liveDenied: "You do not have access to this live session.",
     liveSignIn: "Sign in with Steam to open this team live session.",
+    liveChat: "Chat",
+    liveChatClose: "Close chat",
+    liveChatSend: "Send",
+    liveChatPlaceholder: "Message the room",
+    liveHostBadge: "Host",
+    saveRounds: "Save rounds",
+    saveRoundsConfirm: "Save selected rounds",
+    savedRoundTitle: "Title",
+    savedRoundPick: "Rounds to save",
+    savedRoundDelete: "Delete",
   },
   header: {
     export: "Export",
@@ -348,6 +368,16 @@ export const pl = {
     liveMissing: "Ta sesja na żywo jest niedostępna.",
     liveDenied: "Nie masz dostępu do tej sesji na żywo.",
     liveSignIn: "Zaloguj się przez Steam, aby otworzyć sesję drużyny.",
+    liveChat: "Czat",
+    liveChatClose: "Zamknij czat",
+    liveChatSend: "Wyślij",
+    liveChatPlaceholder: "Wiadomość do pokoju",
+    liveHostBadge: "Host",
+    saveRounds: "Zapisz rundy",
+    saveRoundsConfirm: "Zapisz wybrane rundy",
+    savedRoundTitle: "Tytuł",
+    savedRoundPick: "Rundy do zapisu",
+    savedRoundDelete: "Usuń",
   },
   header: {
     export: "Eksport",

@@ -17,6 +17,7 @@ import {
   isTutorialSeriesRoundEnabled,
 } from "@/lib/tutorial/activeRound";
 import { LiveSessionBar } from "@/components/live/LiveSessionBar";
+import { SaveRoundsBar } from "@/components/cloud/SaveRoundsBar";
 import { SeriesBar } from "./SeriesBar";
 import { SeriesFilters } from "./SeriesFilters";
 import { StatsTimelineModal } from "./StatsTimelineModal";
@@ -96,7 +97,6 @@ export function Viewer() {
           Drop to add this demo to the open session
         </p>
       ) : null}
-      <LiveSessionBar />
       <SeriesBar />
       <SeriesFilters />
       <div className="viewer-body">
@@ -174,10 +174,14 @@ export function Viewer() {
           onClose={timeline.close}
         />
       ) : null}
-      <p className="keys">
-        Space play · ←/→ scrub · [ ] rounds · e E executes · , . kills · F track · T trail · Ctrl+Z
-        undo · Esc deselect
-      </p>
+      <div className="analyzer-footer">
+        <LiveSessionBar />
+        <SaveRoundsBar />
+        <p className="keys">
+          Space play · ←/→ scrub · [ ] rounds · e E executes · , . kills · F track · T trail ·
+          Ctrl+Z undo · Esc deselect
+        </p>
+      </div>
     </div>
   );
 }

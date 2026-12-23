@@ -11,7 +11,16 @@ describe("live room reducer", () => {
         drawings: [],
         drawing_round: 1,
         pings: [],
-        participants: [{ connection_id: "host", steam_id: "1", display_name: "Host", host: true }],
+        participants: [
+          {
+            connection_id: "host",
+            steam_id: "1",
+            displayName: "Host",
+            avatarUrl: null,
+            isHost: true,
+          },
+        ],
+        chat: [],
       }),
     );
     expect(snapshot).not.toBeNull();

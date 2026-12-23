@@ -517,8 +517,16 @@ export const COST_KEVLAR = 650;
 export const COST_HELMET = 350;
 export const COST_DEFUSER = 400;
 
-/** Host playback updates leave the browser at most this often while a live room is open. */
-export const LIVE_PLAYBACK_SEND_MS = 100;
+/** Host playback heartbeats while a live room is playing. Immediate sends cover play, pause, seek, round, and speed. */
+export const LIVE_PLAYBACK_HEARTBEAT_MS = 750;
+
+/** Guest follow ignores host ticks closer than this while both clocks are playing. */
+export const LIVE_PLAYBACK_DRIFT_TICKS = 32;
+
+/** Recent live-room chat lines kept in the analyzer (matches the API). */
+export const LIVE_MAX_CHAT_MESSAGES = 200;
+
+export const LIVE_MAX_CHAT_TEXT_LEN = 500;
 
 /** How long a live map ping stays on the radar. */
 export const LIVE_PING_LINGER_MS = 4000;

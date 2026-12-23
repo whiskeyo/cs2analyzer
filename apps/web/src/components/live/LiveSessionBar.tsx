@@ -6,6 +6,8 @@ import { useMessages } from "@/lib/i18n/messages";
 import { useLiveRoom } from "@/lib/live/LiveRoomProvider";
 import { useApp } from "@/lib/state/appState";
 import { currentRound } from "@/lib/replay/sample";
+import { LiveChatPanel } from "./LiveChatPanel";
+import { ParticipantAvatar } from "./ParticipantAvatar";
 
 export function LiveSessionBar() {
   const live = useLiveRoom();
@@ -37,7 +39,6 @@ export function LiveSessionBar() {
 
   const round =
     playback.activeRound?.number ?? currentRound(session.replay, playback.tick)?.number ?? 0;
-  const participants = live.state.participants.length || live.room?.participant_count || 0;
 
   if (live.role === "idle") {
     if (!auth.user) return null;
@@ -69,6 +70,7 @@ export function LiveSessionBar() {
         </label>
         <button
           type="button"
+          className="ghost"
           disabled={live.busy || (visibility === "team" && !teamId)}
           onClick={() => void live.startSession(visibility, visibility === "team" ? teamId : null)}
         >
@@ -84,51 +86,73 @@ export function LiveSessionBar() {
   }
 
   return (
-    <div className="live-bar" data-testid="live-bar">
-      {live.state.closed ? (
-        <p className="notice" role="status">
-          {copy.liveEnded}
-        </p>
-      ) : null}
-      <span data-testid="live-round">
-        {copy.rounds} {round}
-      </span>
-      <span data-testid="live-tick">{playback.tick}</span>
-      <span data-testid="live-participants">
-        {copy.liveParticipants}: {participants}
-      </span>
-      {live.role === "host" && live.joinUrl ? (
-        <>
-          <label className="cloud-field">
-            {copy.liveJoinLink}
-            <input aria-label={copy.liveJoinLink} readOnly value={live.joinUrl} />
+    <div className="live-dock">
+      <LiveChatPanel />
+      <div className="live-bar" data-testid="live-bar">
+        {live.state.closed ? (
+          <p className="notice" role="status">
+            {copy.liveEnded}
+          </p>
+        ) : null}
+        <span data-testid="live-round">
+          {copy.rounds} {round}
+        </span>
+        <span data-testid="live-tick">{playback.tick}</span>
+        {live.role === "host" && live.joinUrl ? (
+          <>
+            <label className="cloud-field live-join-field">
+              {copy.liveJoinLink}
+              <input aria-label={copy.liveJoinLink} readOnly value={live.joinUrl} />
+            </label>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                void navigator.clipboard.writeText(live.joinUrl).then(() => setCopied(true));
+              }}
+            >
+              {copied ? copy.copied : copy.liveCopyLink}
+            </button>
+            <button type="button" className="ghost" onClick={() => live.sendPing(0.5, 0.5)}>
+              {copy.livePing}
+            </button>
+            <button type="button" className="ghost" onClick={() => void live.endSession()}>
+              {copy.liveEnd}
+            </button>
+          </>
+        ) : null}
+        {live.role === "guest" ? (
+          <label className="live-follow">
+            <input
+              type="checkbox"
+              checked={live.follow}
+              onChange={(event) => live.setFollow(event.target.checked)}
+            />
+            {copy.liveFollow}
           </label>
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard.writeText(live.joinUrl).then(() => setCopied(true));
-            }}
-          >
-            {copied ? copy.copied : copy.liveCopyLink}
-          </button>
-          <button type="button" onClick={() => live.sendPing(0.5, 0.5)}>
-            {copy.livePing}
-          </button>
-          <button type="button" onClick={() => void live.endSession()}>
-            {copy.liveEnd}
-          </button>
-        </>
-      ) : null}
-      {live.role === "guest" ? (
-        <label className="live-follow">
-          <input
-            type="checkbox"
-            checked={live.follow}
-            onChange={(event) => live.setFollow(event.target.checked)}
-          />
-          {copy.liveFollow}
-        </label>
-      ) : null}
+        ) : null}
+        <button
+          type="button"
+          className="ghost"
+          aria-pressed={live.chatOpen}
+          onClick={() => live.setChatOpen(!live.chatOpen)}
+        >
+          {copy.liveChat}
+        </button>
+        <div
+          className="live-avatars"
+          data-testid="live-participants"
+          aria-label={copy.liveParticipants}
+        >
+          {live.state.participants.map((participant) => (
+            <ParticipantAvatar
+              key={participant.connection_id}
+              participant={participant}
+              hostLabel={copy.liveHostBadge}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

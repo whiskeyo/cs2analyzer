@@ -1,4 +1,12 @@
-import type { LiveDrawing, LiveParticipant, LivePing, LivePlayback, ServerEvent } from "./protocol";
+import type {
+  LiveChatMessage,
+  LiveDrawing,
+  LiveParticipant,
+  LivePing,
+  LivePlayback,
+  ServerEvent,
+} from "./protocol";
+import { LIVE_MAX_CHAT_MESSAGES } from "@/lib/shared/constants";
 
 export interface LiveRoomState {
   playback: LivePlayback;
@@ -6,6 +14,7 @@ export interface LiveRoomState {
   drawingRound: number;
   pings: LivePing[];
   participants: LiveParticipant[];
+  chat: LiveChatMessage[];
   closed: boolean;
   closedReason: string | null;
 }
@@ -24,9 +33,17 @@ export function emptyLiveRoomState(): LiveRoomState {
     drawingRound: 0,
     pings: [],
     participants: [],
+    chat: [],
     closed: false,
     closedReason: null,
   };
+}
+
+function pushChat(chat: LiveChatMessage[], message: LiveChatMessage): LiveChatMessage[] {
+  if (chat.some((item) => item.id === message.id)) return chat;
+  const next = [...chat, message];
+  if (next.length <= LIVE_MAX_CHAT_MESSAGES) return next;
+  return next.slice(next.length - LIVE_MAX_CHAT_MESSAGES);
 }
 
 /** Apply one server event to the live room snapshot the UI reads. */
@@ -39,6 +56,7 @@ export function reduceLiveRoom(state: LiveRoomState, event: ServerEvent): LiveRo
         drawingRound: event.drawing_round,
         pings: event.pings,
         participants: event.participants,
+        chat: event.chat.slice(-LIVE_MAX_CHAT_MESSAGES),
         closed: false,
         closedReason: null,
       };
@@ -72,6 +90,8 @@ export function reduceLiveRoom(state: LiveRoomState, event: ServerEvent): LiveRo
           (item) => item.connection_id !== event.connection_id,
         ),
       };
+    case "chat_message":
+      return { ...state, chat: pushChat(state.chat, event.message) };
     case "room_closed":
       return { ...state, closed: true, closedReason: event.reason };
   }

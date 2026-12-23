@@ -54,6 +54,33 @@ test("a guest receives the parsed demo and follows host playback and pings", asy
 
   await page.getByRole("button", { name: "Ping map" }).click();
   await expect(guestPage.getByTestId("live-ping")).toBeVisible({ timeout: 10_000 });
+
+  await page.getByRole("button", { name: "Chat" }).click();
+  await page.getByLabel("Message the room").fill("hold mid");
+  await page.getByRole("button", { name: "Send" }).click();
+  await guestPage.getByRole("button", { name: "Chat" }).click();
+  await expect(guestPage.getByTestId("live-chat")).toContainText("hold mid");
+  await guest.close();
+});
+
+test("a following guest keeps playing while the host is playing", async ({ page, browser }) => {
+  await signIn(page, USER_A.steamId, USER_A.name);
+  await openTutorialDemo(page);
+  const joinUrl = await startLinkRoom(page);
+
+  const guest = await browser.newContext();
+  const guestPage = await guest.newPage();
+  await guestPage.goto(joinUrl);
+  await expect(guestPage.getByTestId("live-bar")).toBeVisible({ timeout: 30_000 });
+  await expect(guestPage.getByLabel("Follow host")).toBeChecked();
+
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  const first = Number(await guestPage.getByTestId("live-tick").textContent());
+  await guestPage.waitForTimeout(1600);
+  const second = Number(await guestPage.getByTestId("live-tick").textContent());
+  expect(second).toBeGreaterThan(first + 20);
+  await expect(guestPage.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await guest.close();
 });
 

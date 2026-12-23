@@ -14,14 +14,14 @@ import { useAuth } from "@/lib/cloud/auth";
 import { loadedDemo } from "@/lib/parse/session";
 import { currentRound } from "@/lib/replay/sample";
 import {
+  LIVE_MAX_CHAT_TEXT_LEN,
   LIVE_MAX_DRAWINGS,
-  LIVE_MAX_PLAYBACK_SPEED,
-  LIVE_MIN_PLAYBACK_SPEED,
+  LIVE_PLAYBACK_HEARTBEAT_MS,
   LIVE_PING_LINGER_MS,
-  LIVE_PLAYBACK_SEND_MS,
 } from "@/lib/shared/constants";
 import { useApp } from "@/lib/state/appState";
 import type { Drawing, Note } from "@/lib/notes/types";
+import type { Playback } from "@/lib/playback/usePlayback";
 import {
   closeRoom,
   createRoom,
@@ -34,8 +34,9 @@ import {
   type RoomVisibility,
 } from "./client";
 import { compressReplay, decompressReplay } from "./codec";
+import { clampLiveSpeed, followHostAction } from "./followSync";
 import { liveUrl } from "./link";
-import { parseServerEvent, type LiveDrawing, type LivePing } from "./protocol";
+import { parseServerEvent, type LiveDrawing, type LivePing, type LivePlayback } from "./protocol";
 import { emptyLiveRoomState, reduceLiveRoom, type LiveRoomState } from "./reducer";
 
 export type LiveRole = "idle" | "host" | "guest";
@@ -54,10 +55,14 @@ interface LiveRoomApi {
   joinPhase: LiveJoinPhase;
   joinError: string | null;
   busy: boolean;
+  chatOpen: boolean;
+  setChatOpen: (open: boolean) => void;
   startSession: (visibility: RoomVisibility, teamId: string | null) => Promise<void>;
   endSession: () => Promise<void>;
   joinRoom: (roomId: string) => Promise<void>;
   sendPing: (x: number, y: number) => void;
+  sendChat: (text: string) => void;
+  jumpToChat: (tick: number) => void;
   overlayNote: (note: Note) => Note;
   visiblePings: LivePing[];
 }
@@ -73,10 +78,14 @@ const IDLE: LiveRoomApi = {
   joinPhase: "idle",
   joinError: null,
   busy: false,
+  chatOpen: false,
+  setChatOpen: () => undefined,
   startSession: async () => undefined,
   endSession: async () => undefined,
   joinRoom: async () => undefined,
   sendPing: () => undefined,
+  sendChat: () => undefined,
+  jumpToChat: () => undefined,
   overlayNote: (note) => note,
   visiblePings: [],
 };
@@ -89,13 +98,29 @@ function liveFile(): File {
   return new File([], LIVE_FILENAME);
 }
 
-function clampSpeed(speed: number): number {
-  if (!Number.isFinite(speed)) return 1;
-  return Math.min(LIVE_MAX_PLAYBACK_SPEED, Math.max(LIVE_MIN_PLAYBACK_SPEED, speed));
-}
-
 function drawingsFromNote(note: Note): LiveDrawing[] {
   return note.drawings.slice(0, LIVE_MAX_DRAWINGS).map((drawing) => ({ ...drawing }));
+}
+
+function applyFollow(playback: Playback, host: LivePlayback): void {
+  const action = followHostAction(
+    {
+      tick: playback.tickRef.current,
+      playing: playback.playingRef.current,
+      speed: playback.speed,
+    },
+    host,
+  );
+  if (action.type === "none") return;
+  playback.setSpeed(action.speed);
+  if (action.type === "play") {
+    if (action.seek) playback.scrub(action.tick);
+    playback.setPlaying(true);
+    return;
+  }
+  if (action.type === "pause") {
+    playback.jump(action.tick, true);
+  }
 }
 
 export function LiveRoomProvider({ children }: { children: ReactNode }) {
@@ -109,6 +134,7 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
   const [joinPhase, setJoinPhase] = useState<LiveJoinPhase>("idle");
   const [joinError, setJoinError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const socketRef = useRef<WebSocket | null>(null);
   const roleRef = useRef(role);
@@ -118,10 +144,29 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
   const applyingRef = useRef(false);
   const lastSentRef = useRef("");
   const lastDrawingsRef = useRef("");
+  const lastHostFlagsRef = useRef({ playing: false, speed: 1, round: 0 });
+  const playbackRef = useRef(playback);
+  playbackRef.current = playback;
+  const replayRef = useRef(session.replay);
+  replayRef.current = session.replay;
+  const closedRef = useRef(state.closed);
+  closedRef.current = state.closed;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const closeSocket = useCallback(() => {
     socketRef.current?.close();
     socketRef.current = null;
+  }, []);
+
+  const applyGuestPlayback = useCallback((host: LivePlayback) => {
+    if (roleRef.current !== "guest" || !followRef.current || closedRef.current) return;
+    if (!replayRef.current) return;
+    applyingRef.current = true;
+    applyFollow(playbackRef.current, host);
+    window.setTimeout(() => {
+      applyingRef.current = false;
+    }, 0);
   }, []);
 
   const connectSocket = useCallback(
@@ -134,9 +179,14 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
         const parsed = parseServerEvent(event.data);
         if (!parsed) return;
         setState((prev) => reduceLiveRoom(prev, parsed));
+        if (parsed.kind === "playback") {
+          applyGuestPlayback(parsed);
+        } else if (parsed.kind === "room_snapshot") {
+          applyGuestPlayback(parsed.playback);
+        }
       });
     },
-    [closeSocket],
+    [applyGuestPlayback, closeSocket],
   );
 
   const startSession = useCallback(
@@ -185,6 +235,7 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
     setRoom(null);
     setState(emptyLiveRoomState());
     setJoinPhase("idle");
+    setChatOpen(false);
   }, [closeSocket, room?.id]);
 
   const joinRoom = useCallback(
@@ -216,7 +267,7 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
         }
         const packed = await downloadRoomPayload(roomId);
         const replay = await decompressReplay(packed);
-        session.installDemo(loadedDemo(replay, LIVE_FILENAME, liveFile()));
+        sessionRef.current.installDemo(loadedDemo(replay, LIVE_FILENAME, liveFile()));
         setRoom(info);
         setRole(auth.user?.steam_id === info.host_steam_id ? "host" : "guest");
         setFollowState(true);
@@ -236,7 +287,7 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
         setJoinPhase("error");
       }
     },
-    [auth.user, connectSocket, enabled, session],
+    [auth.user, connectSocket, enabled],
   );
 
   const sendPing = useCallback((x: number, y: number) => {
@@ -248,64 +299,99 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const setFollow = useCallback((next: boolean) => {
-    setFollowState(next);
+  const sendChat = useCallback((text: string) => {
+    const socket = socketRef.current;
+    if (!socket || roleRef.current === "idle") return;
+    const clipped = text.trim().slice(0, LIVE_MAX_CHAT_TEXT_LEN);
+    if (!clipped) return;
+    const replay = replayRef.current;
+    const local = playbackRef.current;
+    const round = replay
+      ? (local.activeRound?.number ?? currentRound(replay, local.tickRef.current)?.number ?? null)
+      : null;
+    sendClientMessage(socket, {
+      kind: "chat_message",
+      text: clipped,
+      round,
+      tick: Math.max(0, Math.floor(local.tickRef.current)),
+    });
+  }, []);
+
+  const jumpToChat = useCallback((tick: number) => {
+    playbackRef.current.jump(tick, true);
+  }, []);
+
+  const setFollow = useCallback(
+    (next: boolean) => {
+      setFollowState(next);
+      followRef.current = next;
+      if (next) applyGuestPlayback(state.playback);
+    },
+    [applyGuestPlayback, state.playback],
+  );
+
+  const sendHostPlayback = useCallback((immediate: boolean) => {
+    if (roleRef.current !== "host" || closedRef.current) return;
+    const socket = socketRef.current;
+    const replay = replayRef.current;
+    if (!socket || !replay) return;
+    const local = playbackRef.current;
+    const round =
+      local.activeRound?.number ?? currentRound(replay, local.tickRef.current)?.number ?? 0;
+    const message = {
+      kind: "playback" as const,
+      round,
+      tick: Math.max(0, Math.floor(local.tickRef.current)),
+      playing: local.playingRef.current,
+      speed: clampLiveSpeed(local.speed),
+    };
+    const key = JSON.stringify(message);
+    if (!immediate && key === lastSentRef.current) return;
+    lastSentRef.current = key;
+    sendClientMessage(socket, message);
   }, []);
 
   useEffect(() => {
     if (role !== "guest" || !follow || state.closed || !session.replay) return;
-    const next = state.playback;
-    applyingRef.current = true;
-    playback.setSpeed(clampSpeed(next.speed));
-    playback.jump(next.tick, !next.playing);
-    playback.setPlaying(next.playing);
-    const timer = window.setTimeout(() => {
-      applyingRef.current = false;
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [follow, playback, role, session.replay, state.closed, state.playback]);
+    applyGuestPlayback(state.playback);
+  }, [applyGuestPlayback, follow, role, session.replay, state.closed, state.playback]);
 
   useEffect(() => {
     if (role !== "host" || !session.replay || state.closed) return;
-    const socket = socketRef.current;
-    if (!socket) return;
     const round =
       playback.activeRound?.number ?? currentRound(session.replay, playback.tick)?.number ?? 0;
-    const message = {
-      kind: "playback" as const,
-      round,
-      tick: Math.max(0, Math.floor(playback.tick)),
-      playing: playback.playing,
-      speed: clampSpeed(playback.speed),
-    };
-    const key = JSON.stringify(message);
-    if (key === lastSentRef.current) return;
-    const send = () => {
-      lastSentRef.current = key;
-      sendClientMessage(socket, message);
-    };
-    if (!playback.playing) {
-      send();
-      return;
+    const flags = lastHostFlagsRef.current;
+    const flagsChanged =
+      flags.playing !== playback.playing || flags.speed !== playback.speed || flags.round !== round;
+    lastHostFlagsRef.current = { playing: playback.playing, speed: playback.speed, round };
+    if (!playback.playing || flagsChanged) {
+      sendHostPlayback(true);
     }
-    const timer = window.setTimeout(send, LIVE_PLAYBACK_SEND_MS);
-    return () => window.clearTimeout(timer);
   }, [
     playback.activeRound?.number,
     playback.playing,
     playback.speed,
     playback.tick,
     role,
+    sendHostPlayback,
     session.replay,
     state.closed,
   ]);
+
+  useEffect(() => {
+    if (role !== "host" || !playback.playing || state.closed) return;
+    const timer = window.setInterval(() => sendHostPlayback(true), LIVE_PLAYBACK_HEARTBEAT_MS);
+    return () => window.clearInterval(timer);
+  }, [playback.playing, role, sendHostPlayback, state.closed]);
 
   useEffect(() => {
     if (role !== "host" || !session.replay || state.closed) return;
     const socket = socketRef.current;
     if (!socket) return;
     const round =
-      playback.activeRound?.number ?? currentRound(session.replay, playback.tick)?.number ?? 0;
+      playback.activeRound?.number ??
+      currentRound(session.replay, playbackRef.current.tickRef.current)?.number ??
+      0;
     const note = review.notes.find((item) => item.round === round)?.note;
     const drawings = note ? drawingsFromNote(note) : [];
     const key = JSON.stringify({ round, drawings });
@@ -316,14 +402,7 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
       return;
     }
     sendClientMessage(socket, { kind: "drawings", round, drawings });
-  }, [
-    playback.activeRound?.number,
-    playback.tick,
-    review.notes,
-    role,
-    session.replay,
-    state.closed,
-  ]);
+  }, [playback.activeRound?.number, review.notes, role, session.replay, state.closed]);
 
   useEffect(() => {
     if (state.pings.length === 0) return;
@@ -362,15 +441,20 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
       joinPhase,
       joinError,
       busy,
+      chatOpen,
+      setChatOpen,
       startSession,
       endSession,
       joinRoom,
       sendPing,
+      sendChat,
+      jumpToChat,
       overlayNote,
       visiblePings,
     }),
     [
       busy,
+      chatOpen,
       enabled,
       endSession,
       follow,
@@ -378,9 +462,11 @@ export function LiveRoomProvider({ children }: { children: ReactNode }) {
       joinPhase,
       joinRoom,
       joinUrl,
+      jumpToChat,
       overlayNote,
       role,
       room,
+      sendChat,
       sendPing,
       setFollow,
       startSession,
