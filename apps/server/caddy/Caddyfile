@@ -1,0 +1,33 @@
+{
+	auto_https off
+}
+
+:80 {
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+	}
+
+	request_body {
+		max_size 2MB
+	}
+
+	@backend path /api/* /ws/* /healthz
+	handle @backend {
+		reverse_proxy backend:8080 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	handle {
+		respond "not found" 404
+	}
+}

@@ -1,0 +1,65 @@
+# Optional self-hosted API. Isolated from the existing Rust / Web / Wasm jobs
+# so a backend-only change does not rebuild WASM or republish the static site.
+
+name: Backend
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - "apps/server/**"
+      - "docker-compose.dev.yml"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "apps/server/**"
+      - "docker-compose.dev.yml"
+      - ".github/workflows/backend.yml"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cs2analyzer
+          POSTGRES_PASSWORD: cs2analyzer
+          POSTGRES_DB: cs2analyzer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cs2analyzer -d cs2analyzer"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://cs2analyzer:cs2analyzer@localhost:5432/cs2analyzer
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: backend
+          workspaces: apps/server
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        run: cargo test
+      - name: docker compose config
+        working-directory: .
+        run: |
+          docker compose --env-file apps/server/.env.example -f apps/server/docker-compose.yml config >/dev/null
+          docker compose -f docker-compose.dev.yml config >/dev/null
+          docker compose --env-file apps/server/.env.example -f apps/server/docker-compose.yml --profile tunnel config >/dev/null
