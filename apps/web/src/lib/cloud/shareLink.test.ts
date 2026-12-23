@@ -20,6 +20,10 @@ describe("share links", () => {
       kind: "notes",
       slug: "team-note",
     });
+    expect(parseShareLocation("?rounds=slice-1", "")).toEqual({
+      kind: "rounds",
+      slug: "slice-1",
+    });
     expect(parseShareLocation("", "")).toBeNull();
   });
 
