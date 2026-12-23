@@ -1,10 +1,17 @@
 import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Outlet, Route, Routes, useLocation } from "react-router";
 import { AuthProvider } from "@/lib/cloud/auth";
+import { LiveRoomProvider } from "@/lib/live/LiveRoomProvider";
 import { AppStateProvider, useApp } from "@/lib/state/appState";
 import type { CreateWorker } from "@/lib/parse/useDemoSession";
 import { applyPageMeta } from "@/lib/app/pageMeta";
-import { isAnalyzerPath, isLayoutsPath, isPlaybookPath, ROUTES } from "@/lib/app/routes";
+import {
+  isAnalyzerPath,
+  isLayoutsPath,
+  isLivePath,
+  isPlaybookPath,
+  ROUTES,
+} from "@/lib/app/routes";
 import { isAnalyzerSessionVisible, parseTutorialPath } from "@/lib/tutorial/query";
 import { AppBackdrop } from "@/components/app/AppBackdrop";
 import { Header } from "@/components/app/Header";
@@ -17,6 +24,7 @@ import { Home } from "@/pages/Home";
 import { Rating } from "@/pages/Rating";
 import { NotFound } from "@/pages/NotFound";
 import { Playbook } from "@/pages/Playbook";
+import { Live } from "@/pages/Live";
 import { Shared } from "@/pages/Shared";
 import { Tutorial } from "@/pages/Tutorial";
 
@@ -33,7 +41,10 @@ function AppLayout() {
   const { pathname } = useLocation();
   const tutorialStep = parseTutorialPath(pathname);
   const onAnalyzer =
-    isAnalyzerPath(pathname) || tutorialStep === "replay" || tutorialStep === "aggregated";
+    isAnalyzerPath(pathname) ||
+    isLivePath(pathname) ||
+    tutorialStep === "replay" ||
+    tutorialStep === "aggregated";
   const onPlaybook = isPlaybookPath(pathname) || tutorialStep === "playbook";
   const showLayouts = import.meta.env.DEV && isLayoutsPath(pathname);
   const analyzerReplay =
@@ -86,6 +97,7 @@ function AppRoutes() {
         <Route path={ROUTES.rating.slice(1)} element={<Rating />} />
         <Route path={ROUTES.contact.slice(1)} element={<Contact />} />
         <Route path={ROUTES.shared.slice(1)} element={<Shared />} />
+        <Route path={ROUTES.live.slice(1)} element={<Live />} />
         {import.meta.env.DEV && LayoutsApp != null ? (
           <Route
             path={ROUTES.layouts.slice(1)}
@@ -107,7 +119,9 @@ export function AppShell({ createWorker }: { createWorker?: CreateWorker } = {})
   return (
     <AuthProvider>
       <AppStateProvider createWorker={createWorker}>
-        <AppRoutes />
+        <LiveRoomProvider>
+          <AppRoutes />
+        </LiveRoomProvider>
       </AppStateProvider>
     </AuthProvider>
   );

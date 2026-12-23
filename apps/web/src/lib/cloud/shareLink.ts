@@ -1,4 +1,4 @@
-export type ShareKind = "playbook" | "notes";
+export type ShareKind = "playbook" | "notes" | "rounds";
 
 export interface ShareTarget {
   kind: ShareKind;
@@ -11,7 +11,7 @@ export interface ShareTarget {
  * so `/shared?playbook=` and `/shared#playbook=` both work on the static host.
  */
 export function sharedPath(kind: ShareKind, slug: string): string {
-  const key = kind === "playbook" ? "playbook" : "notes";
+  const key = kind === "playbook" ? "playbook" : kind === "rounds" ? "rounds" : "notes";
   return `/shared?${key}=${encodeURIComponent(slug)}`;
 }
 
@@ -33,6 +33,8 @@ function readParams(raw: string): ShareTarget | null {
   if (playbook) return { kind: "playbook", slug: playbook };
   const notes = params.get("notes")?.trim();
   if (notes) return { kind: "notes", slug: notes };
+  const rounds = params.get("rounds")?.trim();
+  if (rounds) return { kind: "rounds", slug: rounds };
   return null;
 }
 

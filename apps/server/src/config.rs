@@ -1,11 +1,15 @@
 use std::env;
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use url::Url;
 
 use crate::constants::{
-    DEFAULT_BIND_ADDR, DEFAULT_STEAM_API_BASE_URL, DEFAULT_STEAM_OPENID_URL,
-    MIN_SESSION_SECRET_BYTES,
+    DEFAULT_BIND_ADDR, DEFAULT_MAX_ROOM_PAYLOAD_MB, DEFAULT_MAX_SAVED_ROUND_MB,
+    DEFAULT_MAX_TOTAL_RAM_MB, DEFAULT_ROOM_IDLE_TTL_MIN, DEFAULT_STEAM_API_BASE_URL,
+    DEFAULT_STEAM_OPENID_URL, MAX_ROOM_IDLE_TTL_MIN, MAX_ROOM_IDLE_TTL_MS,
+    MAX_ROOM_PAYLOAD_MB_LIMIT, MAX_SAVED_ROUND_MB_LIMIT, MAX_TOTAL_RAM_MB_LIMIT,
+    MIN_ROOM_IDLE_TTL_MIN, MIN_ROOM_IDLE_TTL_MS, MIN_ROOM_LIMIT_MB, MIN_SESSION_SECRET_BYTES,
 };
 use crate::error::{AppError, AppResult};
 
@@ -21,6 +25,10 @@ pub struct Config {
     pub steam_api_base_url: String,
     pub dev_auth_bypass: bool,
     pub bind_addr: SocketAddr,
+    pub max_room_payload_bytes: usize,
+    pub max_total_ram_bytes: usize,
+    pub room_idle_ttl: Duration,
+    pub max_saved_round_bytes: usize,
 }
 
 impl Config {
@@ -55,6 +63,34 @@ impl Config {
             ))
         })?;
 
+        let max_room_payload_mb = parse_u64(
+            &get,
+            "MAX_ROOM_PAYLOAD_MB",
+            DEFAULT_MAX_ROOM_PAYLOAD_MB,
+            MIN_ROOM_LIMIT_MB,
+            MAX_ROOM_PAYLOAD_MB_LIMIT,
+        )?;
+        let max_total_ram_mb = parse_u64(
+            &get,
+            "MAX_TOTAL_RAM_MB",
+            DEFAULT_MAX_TOTAL_RAM_MB,
+            MIN_ROOM_LIMIT_MB,
+            MAX_TOTAL_RAM_MB_LIMIT,
+        )?;
+        if max_total_ram_mb < max_room_payload_mb {
+            return Err(AppError::Internal(
+                "MAX_TOTAL_RAM_MB must be at least MAX_ROOM_PAYLOAD_MB".to_string(),
+            ));
+        }
+        let room_idle_ttl = room_idle_ttl(&get)?;
+        let max_saved_round_mb = parse_u64(
+            &get,
+            "MAX_SAVED_ROUND_MB",
+            DEFAULT_MAX_SAVED_ROUND_MB,
+            MIN_ROOM_LIMIT_MB,
+            MAX_SAVED_ROUND_MB_LIMIT,
+        )?;
+
         Ok(Self {
             database_url,
             session_secret: session_secret.into_bytes(),
@@ -65,6 +101,10 @@ impl Config {
             steam_api_base_url,
             dev_auth_bypass,
             bind_addr,
+            max_room_payload_bytes: mb_to_bytes(max_room_payload_mb)?,
+            max_total_ram_bytes: mb_to_bytes(max_total_ram_mb)?,
+            room_idle_ttl,
+            max_saved_round_bytes: mb_to_bytes(max_saved_round_mb)?,
         })
     }
 
@@ -138,6 +178,57 @@ pub fn normalize_origin(raw: &str) -> AppResult<String> {
     Ok(origin)
 }
 
+fn mb_to_bytes(mb: u64) -> AppResult<usize> {
+    mb.checked_mul(1024 * 1024)
+        .and_then(|value| usize::try_from(value).ok())
+        .ok_or_else(|| AppError::Internal("room memory limit overflows usize".to_string()))
+}
+
+fn room_idle_ttl(get: &impl Fn(&str) -> Option<String>) -> AppResult<Duration> {
+    if let Some(raw) = optional_nonempty(get, "ROOM_IDLE_TTL_MS") {
+        let ms = parse_u64_text(
+            &raw,
+            "ROOM_IDLE_TTL_MS",
+            MIN_ROOM_IDLE_TTL_MS,
+            MAX_ROOM_IDLE_TTL_MS,
+        )?;
+        return Ok(Duration::from_millis(ms));
+    }
+    let minutes = parse_u64(
+        get,
+        "ROOM_IDLE_TTL_MIN",
+        DEFAULT_ROOM_IDLE_TTL_MIN,
+        MIN_ROOM_IDLE_TTL_MIN,
+        MAX_ROOM_IDLE_TTL_MIN,
+    )?;
+    Ok(Duration::from_secs(minutes.saturating_mul(60)))
+}
+
+fn parse_u64(
+    get: &impl Fn(&str) -> Option<String>,
+    key: &str,
+    default: u64,
+    min: u64,
+    max: u64,
+) -> AppResult<u64> {
+    match optional_nonempty(get, key) {
+        None => Ok(default),
+        Some(raw) => parse_u64_text(&raw, key, min, max),
+    }
+}
+
+fn parse_u64_text(raw: &str, key: &str, min: u64, max: u64) -> AppResult<u64> {
+    let value: u64 = raw.parse().map_err(|_| {
+        AppError::Internal(format!("{key} must be an integer between {min} and {max}"))
+    })?;
+    if value < min || value > max {
+        return Err(AppError::Internal(format!(
+            "{key} must be an integer between {min} and {max}"
+        )));
+    }
+    Ok(value)
+}
+
 fn parse_bool(raw: Option<&str>, default: bool) -> AppResult<bool> {
     match raw.map(str::trim).filter(|value| !value.is_empty()) {
         None => Ok(default),
@@ -153,6 +244,7 @@ fn parse_bool(raw: Option<&str>, default: bool) -> AppResult<bool> {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+    use std::time::Duration;
 
     fn base_vars() -> HashMap<&'static str, String> {
         HashMap::from([
@@ -179,6 +271,22 @@ mod tests {
         assert!(!config.dev_auth_bypass);
         assert_eq!(config.bind_addr.to_string(), DEFAULT_BIND_ADDR);
         assert_eq!(config.steam_openid_url, DEFAULT_STEAM_OPENID_URL);
+        assert_eq!(
+            config.max_room_payload_bytes,
+            DEFAULT_MAX_ROOM_PAYLOAD_MB as usize * 1024 * 1024
+        );
+        assert_eq!(
+            config.max_total_ram_bytes,
+            DEFAULT_MAX_TOTAL_RAM_MB as usize * 1024 * 1024
+        );
+        assert_eq!(
+            config.room_idle_ttl,
+            Duration::from_secs(DEFAULT_ROOM_IDLE_TTL_MIN * 60)
+        );
+        assert_eq!(
+            config.max_saved_round_bytes,
+            DEFAULT_MAX_SAVED_ROUND_MB as usize * 1024 * 1024
+        );
         assert!(!config.cookie_secure());
         assert_eq!(
             config.steam_callback_url(),
@@ -211,5 +319,23 @@ mod tests {
         vars.insert("DEV_AUTH_BYPASS", "true".to_string());
         let config = load(&vars).expect("config");
         assert!(config.dev_auth_bypass);
+    }
+
+    #[test]
+    fn room_limits_reject_total_below_one_room() {
+        let mut vars = base_vars();
+        vars.insert("MAX_ROOM_PAYLOAD_MB", "64".to_string());
+        vars.insert("MAX_TOTAL_RAM_MB", "32".to_string());
+        let err = load(&vars).expect_err("total");
+        assert!(err.to_string().contains("MAX_TOTAL_RAM_MB"));
+    }
+
+    #[test]
+    fn room_idle_ms_overrides_minutes() {
+        let mut vars = base_vars();
+        vars.insert("ROOM_IDLE_TTL_MIN", "30".to_string());
+        vars.insert("ROOM_IDLE_TTL_MS", "200".to_string());
+        let config = load(&vars).expect("config");
+        assert_eq!(config.room_idle_ttl, Duration::from_millis(200));
     }
 }

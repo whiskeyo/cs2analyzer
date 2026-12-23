@@ -21,6 +21,8 @@ import { useUserSettings } from "@/lib/settings/useUserSettings";
 import { emitTutorialCoachAction } from "@/lib/tutorial/coachAction";
 import { isTutorialAnalyzerPath } from "@/lib/tutorial/query";
 import { useStatsTimelinePanel } from "@/components/app/StatsTimelinePanel";
+import { LivePingOverlay } from "@/components/live/LivePingOverlay";
+import { useLiveRoom } from "@/lib/live/LiveRoomProvider";
 import { Hud } from "./Hud";
 import { KillFeed } from "./KillFeed";
 import { MapToolbar } from "./MapToolbar";
@@ -35,6 +37,7 @@ import { SpectatorEconomy } from "./SpectatorEconomy";
  */
 export function RadarStage() {
   const { session, playback, review, view, cal, habits } = useApp();
+  const live = useLiveRoom();
   const { settings } = useUserSettings();
   const { pathname } = useLocation();
   const timeline = useStatsTimelinePanel();
@@ -53,7 +56,9 @@ export function RadarStage() {
     boardDemoId: session.demo?.id ?? null,
   };
   const notesLive = analyzerNotesLive(notesQuery);
-  const boardNote = noteForAnalyzerBoard(review.notes, round?.number ?? 0, notesQuery);
+  const boardNote = live.overlayNote(
+    noteForAnalyzerBoard(review.notes, round?.number ?? 0, notesQuery),
+  );
   const pawnLegend = analyzerPawnLegend(session.series, habits, habits.overlay);
 
   return (
@@ -196,6 +201,7 @@ export function RadarStage() {
           onHabitsJump={habits.playRound}
           radarGray={settings.radarGray}
         />
+        <LivePingOverlay />
         <PawnLegend entries={pawnLegend} />
         {!habitsOnly && <Hud replay={replay} tick={tick} onTeamClick={view.selectReviewTeam} />}
         {view.layers.summary && (

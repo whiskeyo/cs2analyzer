@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
+import { Viewer } from "@/components/app/Viewer";
 import { PlaybookCanvas } from "@/components/playbook/PlaybookCanvas";
 import { useAuth } from "@/lib/cloud/auth";
 import { cloudEnabled, steamLoginUrl } from "@/lib/cloud/config";
 import { importSharedNote, importSharedPlaybook } from "@/lib/cloud/importShared";
 import { readNotePayload } from "@/lib/cloud/notesSync";
 import { readPlaybookPayload } from "@/lib/cloud/playbookSync";
+import { base64ToBytes, type SavedRoundRecord } from "@/lib/cloud/savedRoundsApi";
 import { parseShareLocation } from "@/lib/cloud/shareLink";
 import type { NoteRecord, PlaybookRecord } from "@/lib/cloud/types";
 import { useMessages } from "@/lib/i18n/messages";
+import { decompressReplay } from "@/lib/live/codec";
+import { loadedDemo } from "@/lib/parse/session";
 import { activePage } from "@/lib/playbook/pages";
 import { apiFetch } from "@/lib/cloud/client";
 import { calibrationFor, loadCalibrations } from "@/lib/radar/maps";
 import type { MapCalibration } from "@/lib/replay/replayTypes";
+import { useApp } from "@/lib/state/appState";
 
 type Phase = "intro" | "off" | "loading" | "ready" | "denied" | "signin" | "missing";
 
@@ -21,6 +26,8 @@ export function Shared() {
   const cloud = messages.cloud;
   const auth = useAuth();
   const location = useLocation();
+  const { session } = useApp();
+  const installDemo = session.installDemo;
   const target = parseShareLocation(location.search, location.hash);
   const targetKey = target ? `${target.kind}:${target.slug}` : "";
   const [loadedKey, setLoadedKey] = useState(targetKey);
@@ -47,7 +54,9 @@ export function Shared() {
     const path =
       current.kind === "playbook"
         ? `/api/v1/shared/playbooks/${encodeURIComponent(current.slug)}`
-        : `/api/v1/shared/notes/${encodeURIComponent(current.slug)}`;
+        : current.kind === "rounds"
+          ? `/api/v1/shared/rounds/${encodeURIComponent(current.slug)}`
+          : `/api/v1/shared/notes/${encodeURIComponent(current.slug)}`;
     void apiFetch(path)
       .then(async (response) => {
         if (cancelled) return;
@@ -61,6 +70,16 @@ export function Shared() {
         }
         if (!response.ok) {
           setPhase("missing");
+          return;
+        }
+        if (current.kind === "rounds") {
+          const body = (await response.json()) as SavedRoundRecord;
+          const replay = await decompressReplay(base64ToBytes(body.payload_gzip));
+          if (cancelled) return;
+          installDemo(loadedDemo(replay, "saved-rounds.dem", new File([], "saved-rounds.dem")));
+          setNote(null);
+          setBook(null);
+          setPhase("ready");
           return;
         }
         const body = (await response.json()) as NoteRecord | PlaybookRecord;
@@ -80,7 +99,7 @@ export function Shared() {
     return () => {
       cancelled = true;
     };
-  }, [location.search, location.hash, auth.user?.steam_id]);
+  }, [location.search, location.hash, auth.user?.steam_id, installDemo]);
 
   const parsedBook = book ? readPlaybookPayload(book.payload) : null;
   const page = parsedBook ? activePage(parsedBook.playbook) : null;
@@ -98,6 +117,10 @@ export function Shared() {
   }, [mapName]);
 
   const parsedNote = note ? readNotePayload(note.payload) : null;
+
+  if (phase === "ready" && target?.kind === "rounds" && session.replay) {
+    return <Viewer />;
+  }
 
   return (
     <main className="shared">

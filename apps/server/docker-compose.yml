@@ -34,6 +34,10 @@ services:
       STEAM_API_KEY: ${STEAM_API_KEY:-}
       DEV_AUTH_BYPASS: "false"
       BIND_ADDR: 0.0.0.0:8080
+      MAX_ROOM_PAYLOAD_MB: ${MAX_ROOM_PAYLOAD_MB:-32}
+      MAX_TOTAL_RAM_MB: ${MAX_TOTAL_RAM_MB:-1024}
+      ROOM_IDLE_TTL_MIN: ${ROOM_IDLE_TTL_MIN:-30}
+      MAX_SAVED_ROUND_MB: ${MAX_SAVED_ROUND_MB:-8}
       RUST_LOG: ${RUST_LOG:-info}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

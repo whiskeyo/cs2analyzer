@@ -14,6 +14,8 @@ pub enum AppError {
     NotFound,
     #[error("payload exceeds the size limit")]
     PayloadTooLarge,
+    #[error("live room memory limit reached")]
+    InsufficientStorage,
     #[error("{0}")]
     BadRequest(String),
     #[error("steam authentication failed")]
@@ -38,6 +40,7 @@ impl IntoResponse for AppError {
             Self::Forbidden => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::InsufficientStorage => StatusCode::INSUFFICIENT_STORAGE,
             Self::BadRequest(_) | Self::SteamAuth => StatusCode::BAD_REQUEST,
             Self::Sqlx(_) | Self::Http(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };

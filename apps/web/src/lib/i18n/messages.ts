@@ -93,6 +93,32 @@ export interface ChromeMessages {
     loading: string;
     strats: string;
     rounds: string;
+    liveStart: string;
+    liveStarting: string;
+    liveEnd: string;
+    liveJoinLink: string;
+    liveCopyLink: string;
+    liveFollow: string;
+    liveEnded: string;
+    liveParticipants: string;
+    liveVisibility: string;
+    liveAnyone: string;
+    livePing: string;
+    liveTitle: string;
+    liveIntro: string;
+    liveMissing: string;
+    liveDenied: string;
+    liveSignIn: string;
+    liveChat: string;
+    liveChatClose: string;
+    liveChatSend: string;
+    liveChatPlaceholder: string;
+    liveHostBadge: string;
+    saveRounds: string;
+    saveRoundsConfirm: string;
+    savedRoundTitle: string;
+    savedRoundPick: string;
+    savedRoundDelete: string;
   };
   header: {
     export: string;
@@ -196,6 +222,32 @@ export const en = {
     loading: "Loading…",
     strats: "Strats",
     rounds: "Rounds",
+    liveStart: "Start live session",
+    liveStarting: "Starting…",
+    liveEnd: "End session",
+    liveJoinLink: "Join link",
+    liveCopyLink: "Copy join link",
+    liveFollow: "Follow host",
+    liveEnded: "The host ended this live session.",
+    liveParticipants: "Participants",
+    liveVisibility: "Who can join",
+    liveAnyone: "Anyone with link",
+    livePing: "Ping map",
+    liveTitle: "Live session",
+    liveIntro: "Open a live session link to watch the host's parsed demo.",
+    liveMissing: "This live session is not available.",
+    liveDenied: "You do not have access to this live session.",
+    liveSignIn: "Sign in with Steam to open this team live session.",
+    liveChat: "Chat",
+    liveChatClose: "Close chat",
+    liveChatSend: "Send",
+    liveChatPlaceholder: "Message the room",
+    liveHostBadge: "Host",
+    saveRounds: "Save rounds",
+    saveRoundsConfirm: "Save selected rounds",
+    savedRoundTitle: "Title",
+    savedRoundPick: "Rounds to save",
+    savedRoundDelete: "Delete",
   },
   header: {
     export: "Export",
@@ -300,6 +352,32 @@ export const pl = {
     loading: "Ładowanie…",
     strats: "Straty",
     rounds: "Rundy",
+    liveStart: "Rozpocznij sesję na żywo",
+    liveStarting: "Uruchamianie…",
+    liveEnd: "Zakończ sesję",
+    liveJoinLink: "Link dołączenia",
+    liveCopyLink: "Kopiuj link dołączenia",
+    liveFollow: "Śledź hosta",
+    liveEnded: "Host zakończył tę sesję na żywo.",
+    liveParticipants: "Uczestnicy",
+    liveVisibility: "Kto może dołączyć",
+    liveAnyone: "Każdy z linkiem",
+    livePing: "Ping na mapie",
+    liveTitle: "Sesja na żywo",
+    liveIntro: "Otwórz link sesji na żywo, aby oglądać sparsowaną demkę hosta.",
+    liveMissing: "Ta sesja na żywo jest niedostępna.",
+    liveDenied: "Nie masz dostępu do tej sesji na żywo.",
+    liveSignIn: "Zaloguj się przez Steam, aby otworzyć sesję drużyny.",
+    liveChat: "Czat",
+    liveChatClose: "Zamknij czat",
+    liveChatSend: "Wyślij",
+    liveChatPlaceholder: "Wiadomość do pokoju",
+    liveHostBadge: "Host",
+    saveRounds: "Zapisz rundy",
+    saveRoundsConfirm: "Zapisz wybrane rundy",
+    savedRoundTitle: "Tytuł",
+    savedRoundPick: "Rundy do zapisu",
+    savedRoundDelete: "Usuń",
   },
   header: {
     export: "Eksport",

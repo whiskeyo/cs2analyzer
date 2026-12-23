@@ -63,5 +63,6 @@ describe("route helpers", () => {
     expect(ROUTES.faq).toBe("/faq");
     expect(ROUTES.rating).toBe("/rating");
     expect(ROUTES.contact).toBe("/contact");
+    expect(ROUTES.live).toBe("/live");
   });
 });

@@ -13,12 +13,40 @@
 		-Server
 	}
 
-	request_body {
-		max_size 3MB
+	# Parsed-demo uploads. Keep this in step with MAX_ROOM_PAYLOAD_MB (default 32).
+	@room_payload path /api/v1/rooms/*/payload
+	handle @room_payload {
+		request_body {
+			max_size 32MB
+		}
+		reverse_proxy backend:8080 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	# Saved-round slices. Keep this in step with MAX_SAVED_ROUND_MB (default 8)
+	# plus the base64 JSON envelope.
+	@saved_rounds path /api/v1/saved-rounds /api/v1/saved-rounds/* /api/v1/shared/rounds/*
+	handle @saved_rounds {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy backend:8080 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Forwarded-Host {host}
+		}
 	}
 
 	@backend path /api/* /ws/* /healthz
 	handle @backend {
+		request_body {
+			max_size 3MB
+		}
 		reverse_proxy backend:8080 {
 			header_up Host {host}
 			header_up X-Forwarded-For {remote_host}

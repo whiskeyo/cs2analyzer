@@ -9,6 +9,8 @@ export const ROUTES = {
   layouts: "/layouts",
   /** Prerendered shell. Share tokens live in `?playbook=` / `?notes=` (or the hash). */
   shared: "/shared",
+  /** Prerendered shell. Live room id lives in `?room=` (or the hash). */
+  live: "/live",
 } as const;
 
 export function normalizePath(pathname: string): string {
@@ -54,4 +56,8 @@ export function isLayoutsPath(pathname: string): boolean {
 
 export function isSharedPath(pathname: string): boolean {
   return normalizePath(pathname) === ROUTES.shared;
+}
+
+export function isLivePath(pathname: string): boolean {
+  return normalizePath(pathname) === ROUTES.live;
 }

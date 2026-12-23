@@ -1,5 +1,5 @@
 import { parseTutorialPath } from "@/lib/tutorial/query";
-import { isLayoutsPath, isSharedPath, normalizePath, ROUTES } from "./routes";
+import { isLayoutsPath, isLivePath, isSharedPath, normalizePath, ROUTES } from "./routes";
 
 export const SITE_NAME = "CS2 Analyzer";
 export const SITE_ORIGIN = "https://cs2analyzer.whiskeyo.pl";
@@ -79,6 +79,7 @@ const CRUMB_LABELS: Record<string, string> = {
   [ROUTES.rating]: "Rating",
   [ROUTES.contact]: "Contact",
   [ROUTES.shared]: "Shared",
+  [ROUTES.live]: "Live",
 };
 
 const HOME_DESCRIPTION =
@@ -133,6 +134,10 @@ const PAGE_META: Record<string, Omit<PageMeta, "canonical">> = {
   [ROUTES.shared]: {
     title: `${SITE_NAME} — Shared`,
     description: "Read-only shared playbook or notes. The demo file stays on the owner's machine.",
+  },
+  [ROUTES.live]: {
+    title: `${SITE_NAME} — Live`,
+    description: "Join a live analyzer session. The parsed demo is shared from the host's room.",
   },
 };
 
@@ -257,7 +262,7 @@ export function breadcrumbJsonLd(pathname: string): BreadcrumbListJsonLd | null 
 export function pageHead(pathname: string): PageHead {
   const { title, description, canonical } = pageMeta(pathname);
   const notFound = isNotFoundPath(pathname);
-  const noindex = notFound || isSharedPath(pathname);
+  const noindex = notFound || isSharedPath(pathname) || isLivePath(pathname);
   return {
     title,
     description,

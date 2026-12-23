@@ -17,6 +17,7 @@ export const PRERENDER_PATHS = [
   ROUTES.rating,
   ROUTES.contact,
   ROUTES.shared,
+  ROUTES.live,
 ] as const;
 
 /**
