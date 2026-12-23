@@ -12,11 +12,14 @@ use tokio::sync::{broadcast, Mutex};
 use uuid::Uuid;
 
 use crate::config::Config;
-use crate::constants::{REAPER_MAX_INTERVAL_SECS, REAPER_MIN_INTERVAL_MS, ROOM_BROADCAST_CAPACITY};
+use crate::constants::{
+    MAX_ROOM_CHAT_MESSAGES, REAPER_MAX_INTERVAL_SECS, REAPER_MIN_INTERVAL_MS,
+    ROOM_BROADCAST_CAPACITY,
+};
 use crate::error::{AppError, AppResult};
 use crate::rooms::protocol::{
-    drawings_are_valid, ping_is_valid, playback_is_valid, push_ping, ClientMessage,
-    ParticipantBody, PlaybackBody, ServerEvent,
+    chat_anchor_is_valid, clean_chat_text, drawings_are_valid, ping_is_valid, playback_is_valid,
+    push_ping, ChatBody, ClientMessage, ParticipantBody, PlaybackBody, ServerEvent,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,10 +61,12 @@ pub struct RoomInfo {
     pub participant_count: usize,
 }
 
+#[derive(Clone)]
 struct Participant {
     connection_id: Uuid,
     steam_id: Option<String>,
     display_name: String,
+    avatar_url: Option<String>,
     host: bool,
 }
 
@@ -71,6 +76,7 @@ impl Participant {
             connection_id: self.connection_id,
             steam_id: self.steam_id.clone(),
             display_name: self.display_name.clone(),
+            avatar_url: self.avatar_url.clone(),
             host: self.host,
         }
     }
@@ -90,6 +96,7 @@ struct Room {
     drawing_round: i64,
     pings: Vec<Value>,
     participants: Vec<Participant>,
+    chat: Vec<ChatBody>,
     last_activity: Instant,
     events: broadcast::Sender<Arc<str>>,
 }
@@ -125,6 +132,7 @@ impl Room {
             drawing_round: self.drawing_round,
             pings: self.pings.clone(),
             participants: self.participants.iter().map(Participant::body).collect(),
+            chat: self.chat.clone(),
         }
     }
 }
@@ -195,6 +203,7 @@ impl RoomStore {
             drawing_round: 0,
             pings: Vec::new(),
             participants: Vec::new(),
+            chat: Vec::new(),
             last_activity: Instant::now(),
             events,
         };
@@ -295,6 +304,7 @@ impl RoomStore {
         id: Uuid,
         steam_id: Option<String>,
         display_name: String,
+        avatar_url: Option<String>,
         host: bool,
     ) -> Option<(Uuid, broadcast::Receiver<Arc<str>>, Arc<str>)> {
         let mut guard = self.inner.lock().await;
@@ -304,6 +314,7 @@ impl RoomStore {
             connection_id,
             steam_id,
             display_name,
+            avatar_url,
             host,
         };
         let receiver = room.events.subscribe();
@@ -329,16 +340,21 @@ impl RoomStore {
             let Some(room) = guard.rooms.get_mut(&id) else {
                 return;
             };
-            let before = room.participants.len();
-            room.participants
-                .retain(|participant| participant.connection_id != connection_id);
-            if room.participants.len() == before {
+            let Some(index) = room
+                .participants
+                .iter()
+                .position(|participant| participant.connection_id == connection_id)
+            else {
                 return;
-            }
+            };
+            let participant = room.participants.remove(index).body();
             room.touch();
             Some((
                 room.events.clone(),
-                ServerEvent::ParticipantLeft { connection_id },
+                ServerEvent::ParticipantLeft {
+                    connection_id,
+                    participant,
+                },
             ))
         };
         if let Some((events, message)) = event {
@@ -353,14 +369,47 @@ impl RoomStore {
                 return;
             };
             room.touch();
-            let host = room
+            let Some(sender) = room
                 .participants
                 .iter()
-                .any(|participant| participant.connection_id == connection_id && participant.host);
-            if !host {
+                .find(|participant| participant.connection_id == connection_id)
+                .cloned()
+            else {
+                return;
+            };
+            if let ClientMessage::ChatMessage { text, round, tick } = message {
+                let Some(text) = clean_chat_text(&text) else {
+                    return;
+                };
+                if !chat_anchor_is_valid(round, tick) {
+                    return;
+                }
+                let chat = ChatBody {
+                    id: Uuid::new_v4(),
+                    connection_id,
+                    display_name: sender.display_name,
+                    avatar_url: sender.avatar_url,
+                    host: sender.host,
+                    text,
+                    sent_at: chrono::Utc::now().timestamp_millis(),
+                    round,
+                    tick,
+                };
+                if room.chat.len() >= MAX_ROOM_CHAT_MESSAGES {
+                    let overflow = room.chat.len() + 1 - MAX_ROOM_CHAT_MESSAGES;
+                    room.chat.drain(0..overflow);
+                }
+                room.chat.push(chat.clone());
+                let events = room.events.clone();
+                drop(guard);
+                let _ = events.send(encode(&ServerEvent::ChatMessage { message: chat }));
+                return;
+            }
+            if !sender.host {
                 return;
             }
             let event = match message {
+                ClientMessage::ChatMessage { .. } => return,
                 ClientMessage::Playback {
                     round,
                     tick,
@@ -570,7 +619,7 @@ mod tests {
             )
             .await;
         let (_id, mut rx, _snapshot) = store
-            .connect(room.id, Some("host".into()), "Host".into(), true)
+            .connect(room.id, Some("host".into()), "Host".into(), None, true)
             .await
             .expect("connect");
         store

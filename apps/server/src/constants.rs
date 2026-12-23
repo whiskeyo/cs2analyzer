@@ -120,3 +120,20 @@ pub const REAPER_MIN_INTERVAL_MS: u64 = 50;
 pub const REAPER_MAX_INTERVAL_SECS: u64 = 30;
 
 pub const ROOM_BROADCAST_CAPACITY: usize = 64;
+
+/// Recent live-room chat lines kept in RAM and sent in `room_snapshot`.
+pub const MAX_ROOM_CHAT_MESSAGES: usize = 200;
+
+pub const MAX_CHAT_TEXT_LEN: usize = 500;
+
+/// Compressed selected-round slice cap. Override with `MAX_SAVED_ROUND_MB`.
+pub const DEFAULT_MAX_SAVED_ROUND_MB: u64 = 8;
+
+pub const MAX_SAVED_ROUND_MB_LIMIT: u64 = 32;
+
+pub const MAX_SAVED_ROUND_TITLE_LEN: usize = 120;
+
+pub const MAX_SAVED_ROUND_NUMBERS: usize = 64;
+
+/// JSON envelope around a base64 gzip payload. Caddy allows 12MB on these routes.
+pub const SAVED_ROUND_HTTP_OVERHEAD_BYTES: usize = 64 * 1024;

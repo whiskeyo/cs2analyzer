@@ -522,7 +522,9 @@ async fn websocket_rejects_a_foreign_origin_and_syncs_host_events() {
         .as_array()
         .expect("participants")
         .iter()
-        .any(|participant| participant["host"] == true));
+        .any(|participant| {
+            participant["isHost"] == true && participant["displayName"] == "Host"
+        }));
     let _guest_snapshot = until_kind(&mut guest, "room_snapshot").await;
 
     host.send(Message::Text(
@@ -567,6 +569,17 @@ async fn websocket_rejects_a_foreign_origin_and_syncs_host_events() {
         ))
         .await
         .expect("guest playback");
+    guest
+        .send(Message::Text(
+            r#"{"kind":"chat_message","text":"rotate B","round":2,"tick":3876}"#.into(),
+        ))
+        .await
+        .expect("guest chat");
+    let chat = until_kind(&mut host, "chat_message").await;
+    assert_eq!(chat["message"]["text"], "rotate B");
+    assert_eq!(chat["message"]["round"], 2);
+    assert_eq!(chat["message"]["tick"], 3876);
+    assert_eq!(chat["message"]["displayName"], "Guest");
     tokio::time::sleep(Duration::from_millis(50)).await;
     let (mut late, _) = connect_async(ws_request(addr, &id, FRONTEND_ORIGIN, None))
         .await
@@ -574,6 +587,7 @@ async fn websocket_rejects_a_foreign_origin_and_syncs_host_events() {
     let late_snapshot = until_kind(&mut late, "room_snapshot").await;
     assert_eq!(late_snapshot["playback"]["tick"], 3876);
     assert_ne!(late_snapshot["playback"]["tick"], 99999);
+    assert_eq!(late_snapshot["chat"][0]["text"], "rotate B");
 }
 
 #[tokio::test]

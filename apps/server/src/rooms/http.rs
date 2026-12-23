@@ -3,8 +3,8 @@ use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
-use axum::Json;
 use axum::Router;
+use axum::{Extension, Json};
 use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -13,6 +13,7 @@ use crate::auth::routes::current_user;
 use crate::constants::{MAX_MAP_NAME_LEN, MAX_MATCH_LABEL_LEN};
 use crate::error::{AppError, AppResult};
 use crate::membership::is_member;
+use crate::request_id::RequestLog;
 use crate::rooms::access::ensure_room_access;
 use crate::rooms::store::RoomVisibility;
 use crate::AppState;
@@ -66,12 +67,32 @@ pub fn routes(max_payload_bytes: usize) -> Router<AppState> {
         )
 }
 
+fn log_room(log: &Option<Extension<RequestLog>>, room_id: Option<Uuid>, action: &str) {
+    let request_id = log
+        .as_ref()
+        .map(|Extension(log)| log.request_id.as_str())
+        .unwrap_or("");
+    match room_id {
+        Some(room_id) => tracing::info!(
+            request_id,
+            room_id = %room_id,
+            action,
+            "live room"
+        ),
+        None => tracing::info!(request_id, action, "live room"),
+    }
+}
+
 async fn create_room(
     State(state): State<AppState>,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     Json(body): Json<CreateRoom>,
 ) -> AppResult<(StatusCode, Json<RoomBody>)> {
     let user = current_user(&state, &jar).await?;
+    if let Some(Extension(log)) = log.as_ref() {
+        log.set_user_id(&user.steam_id);
+    }
     let visibility = RoomVisibility::parse(&body.visibility)?;
     let (map_name, match_label) = clean_meta(&body.demo_meta)?;
     let team_id = match visibility {
@@ -106,15 +127,18 @@ async fn create_room(
             match_label,
         )
         .await;
+    log_room(&log, Some(info.id), "create");
     Ok((StatusCode::CREATED, Json(room_body(info))))
 }
 
 async fn get_room(
     State(state): State<AppState>,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<RoomBody>> {
     ensure_room_access(&state, &jar, id).await?;
+    log_room(&log, Some(id), "get");
     state.rooms.note_activity(id).await;
     let Some(info) = state.rooms.info(id).await else {
         return Err(AppError::NotFound);
@@ -125,33 +149,63 @@ async fn get_room(
 async fn delete_room(
     State(state): State<AppState>,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
     let user = current_user(&state, &jar).await?;
+    if let Some(Extension(log)) = log.as_ref() {
+        log.set_user_id(&user.steam_id);
+    }
     state.rooms.close(id, &user.steam_id).await?;
+    log_room(&log, Some(id), "close");
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn upload_payload(
     State(state): State<AppState>,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     Path(id): Path<Uuid>,
     body: Bytes,
 ) -> AppResult<Json<PayloadAck>> {
     let user = current_user(&state, &jar).await?;
+    if let Some(Extension(log)) = log.as_ref() {
+        log.set_user_id(&user.steam_id);
+    }
     let payload_bytes = state.rooms.put_payload(id, &user.steam_id, body).await?;
+    tracing::info!(
+        request_id = log
+            .as_ref()
+            .map(|Extension(log)| log.request_id.as_str())
+            .unwrap_or(""),
+        room_id = %id,
+        payload_bytes,
+        action = "upload_payload",
+        "live room"
+    );
     Ok(Json(PayloadAck { payload_bytes }))
 }
 
 async fn download_payload(
     State(state): State<AppState>,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Response> {
     ensure_room_access(&state, &jar, id).await?;
     let Some(bytes) = state.rooms.payload(id).await else {
         return Err(AppError::NotFound);
     };
+    tracing::info!(
+        request_id = log
+            .as_ref()
+            .map(|Extension(log)| log.request_id.as_str())
+            .unwrap_or(""),
+        room_id = %id,
+        payload_bytes = bytes.len(),
+        action = "download_payload",
+        "live room"
+    );
     state.rooms.note_activity(id).await;
     Ok(([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response())
 }

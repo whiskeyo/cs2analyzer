@@ -5,6 +5,7 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
+use axum::Extension;
 use axum::Router;
 use axum_extra::extract::cookie::CookieJar;
 use futures_util::{SinkExt, StreamExt};
@@ -15,6 +16,7 @@ use crate::auth::routes::optional_user;
 use crate::constants::{MAX_PARTICIPANT_NAME_LEN, MAX_WS_MESSAGE_BYTES};
 use crate::error::{AppError, AppResult};
 use crate::origin::origin_is_allowed;
+use crate::request_id::RequestLog;
 use crate::rooms::access::ensure_room_access;
 use crate::rooms::protocol::ClientMessage;
 use crate::AppState;
@@ -28,6 +30,7 @@ async fn upgrade(
     Path(id): Path<Uuid>,
     headers: HeaderMap,
     jar: CookieJar,
+    log: Option<Extension<RequestLog>>,
     ws: WebSocketUpgrade,
 ) -> AppResult<Response> {
     let origin = headers
@@ -39,6 +42,9 @@ async fn upgrade(
 
     let info = ensure_room_access(&state, &jar, id).await?;
     let user = optional_user(&state, &jar).await?;
+    if let (Some(Extension(log)), Some(user)) = (log.as_ref(), user.as_ref()) {
+        log.set_user_id(&user.steam_id);
+    }
     let host = user
         .as_ref()
         .is_some_and(|user| user.steam_id == info.host_steam_id);
@@ -48,18 +54,45 @@ async fn upgrade(
             .map(|user| user.display_name.as_str())
             .unwrap_or("Guest"),
     );
+    let avatar_url = user.as_ref().and_then(|user| user.avatar_url.clone());
+    let request_id = log
+        .as_ref()
+        .map(|Extension(log)| log.request_id.clone())
+        .unwrap_or_default();
+
+    tracing::info!(
+        request_id = %request_id,
+        room_id = %id,
+        host,
+        "live room websocket upgrade"
+    );
 
     let store = Arc::clone(&state.rooms);
     let upgrade = ws
         .max_message_size(MAX_WS_MESSAGE_BYTES)
         .max_frame_size(MAX_WS_MESSAGE_BYTES)
         .on_upgrade(move |socket| async move {
-            let joined = store.connect(id, steam_id, display_name, host).await;
+            let joined = store
+                .connect(id, steam_id, display_name, avatar_url, host)
+                .await;
             let Some((connection_id, events, snapshot)) = joined else {
                 return;
             };
+            tracing::info!(
+                request_id = %request_id,
+                room_id = %id,
+                connection_id = %connection_id,
+                host,
+                "live room participant connected"
+            );
             run_socket(socket, &store, id, connection_id, events, snapshot).await;
             store.disconnect(id, connection_id).await;
+            tracing::info!(
+                request_id = %request_id,
+                room_id = %id,
+                connection_id = %connection_id,
+                "live room participant disconnected"
+            );
         });
     Ok(upgrade)
 }

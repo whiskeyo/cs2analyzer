@@ -5,15 +5,19 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::constants::{
-    MAX_DRAWING_JSON_BYTES, MAX_PLAYBACK_SPEED, MAX_ROOM_DRAWINGS, MAX_ROOM_PINGS,
-    MIN_PLAYBACK_SPEED,
+    MAX_CHAT_TEXT_LEN, MAX_DRAWING_JSON_BYTES, MAX_PLAYBACK_SPEED, MAX_ROOM_DRAWINGS,
+    MAX_ROOM_PINGS, MIN_PLAYBACK_SPEED,
 };
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ParticipantBody {
     pub connection_id: Uuid,
     pub steam_id: Option<String>,
+    #[serde(rename = "displayName")]
     pub display_name: String,
+    #[serde(rename = "avatarUrl")]
+    pub avatar_url: Option<String>,
+    #[serde(rename = "isHost")]
     pub host: bool,
 }
 
@@ -37,6 +41,23 @@ impl PlaybackBody {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct ChatBody {
+    pub id: Uuid,
+    pub connection_id: Uuid,
+    #[serde(rename = "displayName")]
+    pub display_name: String,
+    #[serde(rename = "avatarUrl")]
+    pub avatar_url: Option<String>,
+    #[serde(rename = "isHost")]
+    pub host: bool,
+    pub text: String,
+    #[serde(rename = "sentAt")]
+    pub sent_at: i64,
+    pub round: Option<i64>,
+    pub tick: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ServerEvent {
     RoomSnapshot {
@@ -45,6 +66,7 @@ pub enum ServerEvent {
         drawing_round: i64,
         pings: Vec<Value>,
         participants: Vec<ParticipantBody>,
+        chat: Vec<ChatBody>,
     },
     Playback {
         round: i64,
@@ -67,6 +89,10 @@ pub enum ServerEvent {
     },
     ParticipantLeft {
         connection_id: Uuid,
+        participant: ParticipantBody,
+    },
+    ChatMessage {
+        message: ChatBody,
     },
     RoomClosed {
         reason: &'static str,
@@ -91,6 +117,11 @@ pub enum ClientMessage {
     },
     Ping {
         ping: Value,
+    },
+    ChatMessage {
+        text: String,
+        round: Option<i64>,
+        tick: Option<i64>,
     },
 }
 
@@ -137,4 +168,25 @@ pub fn push_ping(pings: &mut Vec<Value>, ping: Value) {
         pings.drain(0..overflow);
     }
     pings.push(ping);
+}
+
+pub fn clean_chat_text(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let clipped: String = trimmed.chars().take(MAX_CHAT_TEXT_LEN).collect();
+    if clipped.is_empty() {
+        None
+    } else {
+        Some(clipped)
+    }
+}
+
+pub fn chat_anchor_is_valid(round: Option<i64>, tick: Option<i64>) -> bool {
+    match (round, tick) {
+        (None, None) => true,
+        (Some(round), Some(tick)) => round >= 0 && tick >= 0,
+        _ => false,
+    }
 }
