@@ -45,7 +45,10 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/auth/steam/callback",
             get(auth::routes::steam_callback),
         )
-        .route("/api/v1/auth/me", get(auth::routes::me))
+        .route(
+            "/api/v1/auth/me",
+            get(auth::routes::me).patch(auth::routes::patch_me),
+        )
         .route("/api/v1/auth/logout", post(auth::routes::logout));
 
     if state.config.dev_auth_bypass {

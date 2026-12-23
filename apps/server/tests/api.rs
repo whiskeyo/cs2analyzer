@@ -25,6 +25,15 @@ fn database_url() -> Option<String> {
 }
 
 async fn setup(openid_url: &str, bypass: bool) -> Option<(axum::Router, sqlx::PgPool)> {
+    setup_with(openid_url, bypass, None, None).await
+}
+
+async fn setup_with(
+    openid_url: &str,
+    bypass: bool,
+    steam_api_key: Option<&str>,
+    steam_api_base_url: Option<&str>,
+) -> Option<(axum::Router, sqlx::PgPool)> {
     let database_url = database_url()?;
     let config = Config::from_map(|key| match key {
         "DATABASE_URL" => Some(database_url.clone()),
@@ -32,6 +41,8 @@ async fn setup(openid_url: &str, bypass: bool) -> Option<(axum::Router, sqlx::Pg
         "PUBLIC_BASE_URL" => Some(PUBLIC_BASE_URL.to_string()),
         "FRONTEND_ORIGIN" => Some(FRONTEND_ORIGIN.to_string()),
         "STEAM_OPENID_URL" => Some(openid_url.to_string()),
+        "STEAM_API_KEY" => steam_api_key.map(ToOwned::to_owned),
+        "STEAM_API_BASE_URL" => steam_api_base_url.map(ToOwned::to_owned),
         "DEV_AUTH_BYPASS" => Some(if bypass { "true" } else { "false" }.to_string()),
         "BIND_ADDR" => Some("127.0.0.1:0".to_string()),
         _ => None,
@@ -321,6 +332,8 @@ async fn session_lifecycle_dev_login_me_logout() {
     let profile = body_json(me).await;
     assert_eq!(profile["steam_id"], STEAM_ID);
     assert_eq!(profile["display_name"], "Dev Player");
+    assert!(profile.get("avatar_url").is_some());
+    assert!(profile["avatar_url"].is_null());
 
     let logout = app
         .clone()
@@ -600,5 +613,284 @@ async fn cors_exposes_request_id_header() {
             .any(|part| part.trim() == "x-request-id"),
         "{exposed}"
     );
-    assert!(!request_id_from(&response).is_empty());
+    assert!(looks_like_uuid(&request_id_from(&response)) || !request_id_from(&response).is_empty());
+}
+
+#[tokio::test]
+async fn steam_callback_stores_persona_and_avatar() {
+    let _guard = DB_LOCK.lock().await;
+    let mock = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/openid/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("is_valid:true\n"))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/ISteamUser/GetPlayerSummaries/v2/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "response": {
+                "players": [{
+                    "personaname": "Steam Nick",
+                    "avatarfull": "https://avatars.example/full.jpg"
+                }]
+            }
+        })))
+        .mount(&mock)
+        .await;
+    let openid = format!("{}/openid/login", mock.uri());
+    let Some((app, _)) =
+        setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await
+    else {
+        eprintln!("skipping steam_callback_stores_persona_and_avatar: DATABASE_URL not set");
+        return;
+    };
+
+    let callback = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/auth/steam/callback?{}",
+                    signed_callback_query()
+                ))
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(callback.status(), StatusCode::SEE_OTHER);
+    let cookie = cookie_from(&callback).expect("session cookie");
+
+    let me = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/me")
+                .header(header::COOKIE, &cookie)
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(me.status(), StatusCode::OK);
+    let profile = body_json(me).await;
+    assert_eq!(profile["steam_id"], STEAM_ID);
+    assert_eq!(profile["display_name"], "Steam Nick");
+    assert_eq!(profile["avatar_url"], "https://avatars.example/full.jpg");
+}
+
+#[tokio::test]
+async fn steam_callback_falls_back_when_web_api_fails() {
+    let _guard = DB_LOCK.lock().await;
+    let mock = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/openid/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("is_valid:true\n"))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/ISteamUser/GetPlayerSummaries/v2/"))
+        .respond_with(ResponseTemplate::new(500))
+        .mount(&mock)
+        .await;
+    let openid = format!("{}/openid/login", mock.uri());
+    let Some((app, _)) =
+        setup_with(&openid, false, Some("test-steam-key"), Some(&mock.uri())).await
+    else {
+        eprintln!("skipping steam_callback_falls_back_when_web_api_fails: DATABASE_URL not set");
+        return;
+    };
+
+    let callback = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!(
+                    "/api/v1/auth/steam/callback?{}",
+                    signed_callback_query()
+                ))
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(callback.status(), StatusCode::SEE_OTHER);
+    let cookie = cookie_from(&callback).expect("session cookie");
+
+    let me = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/me")
+                .header(header::COOKIE, &cookie)
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(me.status(), StatusCode::OK);
+    let profile = body_json(me).await;
+    assert_eq!(profile["display_name"], STEAM_ID);
+    assert!(profile["avatar_url"].is_null());
+}
+
+#[tokio::test]
+async fn patch_me_updates_display_name() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", true).await else {
+        eprintln!("skipping patch_me_updates_display_name: DATABASE_URL not set");
+        return;
+    };
+
+    let login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/dev/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(
+                    json!({
+                        "steam_id": STEAM_ID,
+                        "display_name": "Dev Player"
+                    })
+                    .to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    let cookie = cookie_from(&login).expect("session cookie");
+
+    let patched = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/api/v1/auth/me")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &cookie)
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(
+                    json!({ "displayName": "  Custom Nick  " }).to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(patched.status(), StatusCode::OK);
+    let updated = body_json(patched).await;
+    assert_eq!(updated["steam_id"], STEAM_ID);
+    assert_eq!(updated["display_name"], "Custom Nick");
+    assert!(updated.get("avatar_url").is_some());
+
+    let me = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/me")
+                .header(header::COOKIE, &cookie)
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(me.status(), StatusCode::OK);
+    let profile = body_json(me).await;
+    assert_eq!(profile["display_name"], "Custom Nick");
+}
+
+#[tokio::test]
+async fn patch_me_requires_session_and_valid_name() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", true).await else {
+        eprintln!("skipping patch_me_requires_session_and_valid_name: DATABASE_URL not set");
+        return;
+    };
+
+    let unauthorized = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/api/v1/auth/me")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(
+                    json!({ "displayName": "Custom Nick" }).to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+
+    let login = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/dev/login")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(
+                    json!({
+                        "steam_id": STEAM_ID,
+                        "display_name": "Dev Player"
+                    })
+                    .to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    let cookie = cookie_from(&login).expect("session cookie");
+
+    let empty = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/api/v1/auth/me")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &cookie)
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(json!({ "displayName": "   " }).to_string()))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(empty.status(), StatusCode::BAD_REQUEST);
+
+    let too_long = "a".repeat(65);
+    let long = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/api/v1/auth/me")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &cookie)
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::from(json!({ "displayName": too_long }).to_string()))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(long.status(), StatusCode::BAD_REQUEST);
+
+    let foreign = app
+        .oneshot(
+            Request::builder()
+                .method("PATCH")
+                .uri("/api/v1/auth/me")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, &cookie)
+                .header(header::ORIGIN, "https://evil.example")
+                .body(Body::from(
+                    json!({ "displayName": "Custom Nick" }).to_string(),
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(foreign.status(), StatusCode::FORBIDDEN);
 }

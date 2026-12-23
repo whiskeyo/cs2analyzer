@@ -89,6 +89,7 @@ Postgres data lives in the `postgres_data` volume.
 | `GET` | `/api/v1/auth/steam/login` | Redirect to Steam OpenID 2.0 |
 | `GET` | `/api/v1/auth/steam/callback` | Verify assertion, set session cookie |
 | `GET` | `/api/v1/auth/me` | Current user or `401` |
+| `PATCH` | `/api/v1/auth/me` | Set `displayName` (1–64 chars) for the signed-in user |
 | `POST` | `/api/v1/auth/logout` | Delete session and clear cookie |
 | `POST` | `/api/v1/auth/dev/login` | Dev/E2E only; omitted unless bypass is on |
 
@@ -96,3 +97,7 @@ Session cookies are `HttpOnly; SameSite=Lax`, and `Secure` when
 `PUBLIC_BASE_URL` is `https://`. CORS allows only `FRONTEND_ORIGIN` and sends
 `Access-Control-Allow-Credentials: true`. Every response includes
 `x-request-id`; browsers can read that header because CORS exposes it.
+
+When `STEAM_API_KEY` is set, login stores the Steam persona name and avatar.
+If the Steam Web API request fails, the server logs a warning without the key
+and keeps any existing profile.

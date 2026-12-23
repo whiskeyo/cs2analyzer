@@ -36,3 +36,7 @@ pub const REQUEST_ID_HEADER: &str = "x-request-id";
 
 /// Incoming request IDs longer than this are replaced with a generated UUID.
 pub const MAX_REQUEST_ID_LEN: usize = 128;
+
+/// Custom display names are trimmed and must stay within this character range.
+pub const MIN_DISPLAY_NAME_CHARS: usize = 1;
+pub const MAX_DISPLAY_NAME_CHARS: usize = 64;
