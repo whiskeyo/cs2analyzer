@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::Json;
+use axum::{Extension, Json};
 use axum_extra::extract::cookie::CookieJar;
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,7 @@ use crate::auth::session::{
 use crate::auth::steam::fetch_profile;
 use crate::db::{self, User};
 use crate::error::{AppError, AppResult};
+use crate::request_id::RequestLog;
 use crate::AppState;
 
 #[derive(Serialize)]
@@ -51,6 +52,7 @@ pub async fn steam_login(State(state): State<AppState>) -> Redirect {
 
 pub async fn steam_callback(
     State(state): State<AppState>,
+    Extension(log): Extension<RequestLog>,
     Query(params): Query<HashMap<String, String>>,
     jar: CookieJar,
 ) -> AppResult<Response> {
@@ -64,18 +66,31 @@ pub async fn steam_callback(
         profile.avatar_url.as_deref(),
     )
     .await?;
+    log.set_user_id(&user.steam_id);
     let (jar, _) = issue_session(&state, jar, &user.steam_id).await?;
     Ok((jar, Redirect::to(&state.config.frontend_origin)).into_response())
 }
 
-pub async fn me(State(state): State<AppState>, jar: CookieJar) -> AppResult<Json<MeResponse>> {
+pub async fn me(
+    State(state): State<AppState>,
+    Extension(log): Extension<RequestLog>,
+    jar: CookieJar,
+) -> AppResult<Json<MeResponse>> {
     let user = current_user(&state, &jar).await?;
+    log.set_user_id(&user.steam_id);
     Ok(Json(user.into()))
 }
 
-pub async fn logout(State(state): State<AppState>, jar: CookieJar) -> AppResult<impl IntoResponse> {
+pub async fn logout(
+    State(state): State<AppState>,
+    Extension(log): Extension<RequestLog>,
+    jar: CookieJar,
+) -> AppResult<impl IntoResponse> {
     if let Some(token) = token_from_jar(&jar) {
         let token_hash = hash_session_token(&state.config.session_secret, &token)?;
+        if let Some(user) = db::user_for_session(&state.pool, &token_hash).await? {
+            log.set_user_id(&user.steam_id);
+        }
         db::delete_session(&state.pool, &token_hash).await?;
     }
     let jar = jar.add(clear_session_cookie(&state.config));
@@ -84,6 +99,7 @@ pub async fn logout(State(state): State<AppState>, jar: CookieJar) -> AppResult<
 
 pub async fn dev_login(
     State(state): State<AppState>,
+    Extension(log): Extension<RequestLog>,
     jar: CookieJar,
     Json(body): Json<DevLoginRequest>,
 ) -> AppResult<impl IntoResponse> {
@@ -100,6 +116,7 @@ pub async fn dev_login(
         ));
     }
     let user = db::upsert_user(&state.pool, steam_id, display_name, None).await?;
+    log.set_user_id(&user.steam_id);
     let (jar, _) = issue_session(&state, jar, &user.steam_id).await?;
     Ok((jar, Json(MeResponse::from(user))))
 }

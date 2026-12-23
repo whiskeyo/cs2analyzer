@@ -94,4 +94,5 @@ Postgres data lives in the `postgres_data` volume.
 
 Session cookies are `HttpOnly; SameSite=Lax`, and `Secure` when
 `PUBLIC_BASE_URL` is `https://`. CORS allows only `FRONTEND_ORIGIN` and sends
-`Access-Control-Allow-Credentials: true`.
+`Access-Control-Allow-Credentials: true`. Every response includes
+`x-request-id`; browsers can read that header because CORS exposes it.

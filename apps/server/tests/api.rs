@@ -481,3 +481,124 @@ async fn mutating_route_rejects_foreign_origin() {
         .expect("response");
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 }
+
+fn request_id_from(response: &axum::response::Response) -> String {
+    response
+        .headers()
+        .get("x-request-id")
+        .and_then(|value| value.to_str().ok())
+        .expect("x-request-id")
+        .to_string()
+}
+
+fn looks_like_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 36
+        && bytes[8] == b'-'
+        && bytes[13] == b'-'
+        && bytes[18] == b'-'
+        && bytes[23] == b'-'
+        && value.chars().all(|ch| ch.is_ascii_hexdigit() || ch == '-')
+}
+
+#[tokio::test]
+async fn generates_request_id_when_header_missing() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", false).await else {
+        eprintln!("skipping generates_request_id_when_header_missing: DATABASE_URL not set");
+        return;
+    };
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/health")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let request_id = request_id_from(&response);
+    assert!(looks_like_uuid(&request_id), "{request_id}");
+}
+
+#[tokio::test]
+async fn propagates_valid_incoming_request_id() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", false).await else {
+        eprintln!("skipping propagates_valid_incoming_request_id: DATABASE_URL not set");
+        return;
+    };
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/health")
+                .header("x-request-id", "client-req-123")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(request_id_from(&response), "client-req-123");
+}
+
+#[tokio::test]
+async fn replaces_invalid_incoming_request_id() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", false).await else {
+        eprintln!("skipping replaces_invalid_incoming_request_id: DATABASE_URL not set");
+        return;
+    };
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/health")
+                .header("x-request-id", "bad id with spaces")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let request_id = request_id_from(&response);
+    assert_ne!(request_id, "bad id with spaces");
+    assert!(looks_like_uuid(&request_id), "{request_id}");
+}
+
+#[tokio::test]
+async fn cors_exposes_request_id_header() {
+    let _guard = DB_LOCK.lock().await;
+    let Some((app, _)) = setup("http://127.0.0.1:9/openid/login", false).await else {
+        eprintln!("skipping cors_exposes_request_id_header: DATABASE_URL not set");
+        return;
+    };
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/health")
+                .header(header::ORIGIN, FRONTEND_ORIGIN)
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let exposed = response
+        .headers()
+        .get(header::ACCESS_CONTROL_EXPOSE_HEADERS)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    assert!(
+        exposed
+            .to_ascii_lowercase()
+            .split(',')
+            .any(|part| part.trim() == "x-request-id"),
+        "{exposed}"
+    );
+    assert!(!request_id_from(&response).is_empty());
+}

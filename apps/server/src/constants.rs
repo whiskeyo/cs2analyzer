@@ -30,3 +30,9 @@ pub const STEAM_CLAIMED_ID_PREFIX_HTTP: &str = "http://steamcommunity.com/openid
 pub const STEAM_ID64_LEN: usize = 17;
 
 pub const STEAM_CALLBACK_PATH: &str = "/api/v1/auth/steam/callback";
+
+/// Correlation header accepted from clients and echoed on every response.
+pub const REQUEST_ID_HEADER: &str = "x-request-id";
+
+/// Incoming request IDs longer than this are replaced with a generated UUID.
+pub const MAX_REQUEST_ID_LEN: usize = 128;

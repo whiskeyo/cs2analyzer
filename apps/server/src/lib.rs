@@ -9,6 +9,7 @@ pub mod db;
 pub mod error;
 pub mod health;
 pub mod origin;
+pub mod request_id;
 
 use std::sync::Arc;
 
@@ -59,7 +60,7 @@ pub fn router(state: AppState) -> Router {
             origin::enforce_origin,
         ))
         .layer(cors::cors_layer(&state.config))
-        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .layer(middleware::from_fn(request_id::correlate_request))
         .with_state(state)
 }
 
