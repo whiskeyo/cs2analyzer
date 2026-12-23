@@ -43,10 +43,7 @@ impl DbLock {
     }
 }
 
-async fn setup(
-    openid_url: &str,
-    bypass: bool,
-) -> Option<(axum::Router, sqlx::PgPool, DbLock)> {
+async fn setup(openid_url: &str, bypass: bool) -> Option<(axum::Router, sqlx::PgPool, DbLock)> {
     setup_with(openid_url, bypass, None, None).await
 }
 

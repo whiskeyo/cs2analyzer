@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::auth::routes::current_user;
 use crate::constants::{INVITE_CODE_LEN, MAX_TEAM_NAME_LEN, ROLE_MEMBER, ROLE_OWNER};
+use crate::db::{log_db, log_sql, DbRows};
 use crate::error::{AppError, AppResult};
 use crate::ids::{is_unique_violation, random_code};
 use crate::membership::{member_role, owner_count};
@@ -25,6 +26,12 @@ struct TeamRow {
     invite_code: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+}
+
+impl DbRows for TeamRow {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
 }
 
 #[derive(Debug, sqlx::FromRow, Serialize)]
@@ -103,31 +110,37 @@ fn clean_name(name: &str) -> AppResult<String> {
 }
 
 async fn load_team(state: &AppState, id: Uuid) -> AppResult<TeamRow> {
-    let team = sqlx::query_as::<_, TeamRow>(
-        r#"
-        SELECT id, name, owner_steam_id, invite_code, created_at, updated_at
-        FROM teams
-        WHERE id = $1
-        "#,
-    )
-    .bind(id)
-    .fetch_optional(&state.pool)
+    let team = log_db("read", "teams.get", 0, async {
+        Ok(sqlx::query_as::<_, TeamRow>(
+            r#"
+            SELECT id, name, owner_steam_id, invite_code, created_at, updated_at
+            FROM teams
+            WHERE id = $1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?)
+    })
     .await?;
     team.ok_or(AppError::NotFound)
 }
 
 async fn members_of(state: &AppState, team_id: Uuid) -> AppResult<Vec<MemberBody>> {
-    let rows = sqlx::query_as::<_, MemberBody>(
-        r#"
-        SELECT team_members.steam_id, users.display_name, team_members.role, team_members.joined_at
-        FROM team_members
-        JOIN users ON users.steam_id = team_members.steam_id
-        WHERE team_members.team_id = $1
-        ORDER BY team_members.joined_at ASC, team_members.steam_id ASC
-        "#,
-    )
-    .bind(team_id)
-    .fetch_all(&state.pool)
+    let rows = log_db("read", "team_members.list", 0, async {
+        Ok(sqlx::query_as::<_, MemberBody>(
+            r#"
+            SELECT team_members.steam_id, users.display_name, team_members.role, team_members.joined_at
+            FROM team_members
+            JOIN users ON users.steam_id = team_members.steam_id
+            WHERE team_members.team_id = $1
+            ORDER BY team_members.joined_at ASC, team_members.steam_id ASC
+            "#,
+        )
+        .bind(team_id)
+        .fetch_all(&state.pool)
+        .await?)
+    })
     .await?;
     Ok(rows)
 }
@@ -162,23 +175,26 @@ async fn detail_for(state: &AppState, team: &TeamRow, steam_id: &str) -> AppResu
 
 async fn list_teams(State(state): State<AppState>, jar: CookieJar) -> AppResult<Json<TeamList>> {
     let user = current_user(&state, &jar).await?;
-    let rows = sqlx::query_as::<_, TeamListRow>(
-        r#"
-        SELECT teams.id,
-               teams.name,
-               teams.owner_steam_id,
-               teams.invite_code,
-               teams.created_at,
-               teams.updated_at,
-               team_members.role,
-               (SELECT COUNT(*) FROM team_members counted WHERE counted.team_id = teams.id) AS member_count
-        FROM teams
-        JOIN team_members ON team_members.team_id = teams.id AND team_members.steam_id = $1
-        ORDER BY teams.created_at ASC, teams.id ASC
-        "#,
-    )
-    .bind(&user.steam_id)
-    .fetch_all(&state.pool)
+    let rows = log_db("read", "teams.list", 0, async {
+        Ok(sqlx::query_as::<_, TeamListRow>(
+            r#"
+            SELECT teams.id,
+                   teams.name,
+                   teams.owner_steam_id,
+                   teams.invite_code,
+                   teams.created_at,
+                   teams.updated_at,
+                   team_members.role,
+                   (SELECT COUNT(*) FROM team_members counted WHERE counted.team_id = teams.id) AS member_count
+            FROM teams
+            JOIN team_members ON team_members.team_id = teams.id AND team_members.steam_id = $1
+            ORDER BY teams.created_at ASC, teams.id ASC
+            "#,
+        )
+        .bind(&user.steam_id)
+        .fetch_all(&state.pool)
+        .await?)
+    })
     .await?;
     let teams = rows
         .into_iter()
@@ -220,29 +236,36 @@ async fn create_team(
         let id = Uuid::new_v4();
         let invite_code = random_code(INVITE_CODE_LEN);
         let mut tx = state.pool.begin().await?;
-        let inserted = sqlx::query(
-            r#"
-            INSERT INTO teams (id, name, owner_steam_id, invite_code, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, NOW(), NOW())
-            "#,
-        )
-        .bind(id)
-        .bind(&name)
-        .bind(&user.steam_id)
-        .bind(&invite_code)
-        .execute(&mut *tx)
-        .await;
-        let Err(err) = inserted else {
+        let inserted = log_sql("write", "teams.insert", 1, async {
             sqlx::query(
                 r#"
-                INSERT INTO team_members (team_id, steam_id, role, joined_at)
-                VALUES ($1, $2, $3, NOW())
+                INSERT INTO teams (id, name, owner_steam_id, invite_code, created_at, updated_at)
+                VALUES ($1, $2, $3, $4, NOW(), NOW())
                 "#,
             )
             .bind(id)
+            .bind(&name)
             .bind(&user.steam_id)
-            .bind(ROLE_OWNER)
+            .bind(&invite_code)
             .execute(&mut *tx)
+            .await
+        })
+        .await;
+        let Err(err) = inserted else {
+            log_db("write", "team_members.insert_owner", 1, async {
+                sqlx::query(
+                    r#"
+                    INSERT INTO team_members (team_id, steam_id, role, joined_at)
+                    VALUES ($1, $2, $3, NOW())
+                    "#,
+                )
+                .bind(id)
+                .bind(&user.steam_id)
+                .bind(ROLE_OWNER)
+                .execute(&mut *tx)
+                .await?;
+                Ok(())
+            })
             .await?;
             tx.commit().await?;
             let team = load_team(&state, id).await?;
@@ -281,17 +304,20 @@ async fn rotate_invite(
     }
     for _ in 0..TEAM_INSERT_ATTEMPTS {
         let invite_code = random_code(INVITE_CODE_LEN);
-        let updated = sqlx::query(
-            r#"
-            UPDATE teams
-            SET invite_code = $1, updated_at = NOW()
-            WHERE id = $2 AND owner_steam_id = $3
-            "#,
-        )
-        .bind(&invite_code)
-        .bind(team.id)
-        .bind(&user.steam_id)
-        .execute(&state.pool)
+        let updated = log_sql("write", "teams.rotate_invite", 1, async {
+            sqlx::query(
+                r#"
+                UPDATE teams
+                SET invite_code = $1, updated_at = NOW()
+                WHERE id = $2 AND owner_steam_id = $3
+                "#,
+            )
+            .bind(&invite_code)
+            .bind(team.id)
+            .bind(&user.steam_id)
+            .execute(&state.pool)
+            .await
+        })
         .await;
         match updated {
             Ok(done) if done.rows_affected() == 1 => {
@@ -317,30 +343,37 @@ async fn join_team(
     if invite_code.is_empty() {
         return Err(AppError::BadRequest("invite_code is required".to_string()));
     }
-    let team = sqlx::query_as::<_, TeamRow>(
-        r#"
-        SELECT id, name, owner_steam_id, invite_code, created_at, updated_at
-        FROM teams
-        WHERE invite_code = $1
-        "#,
-    )
-    .bind(invite_code)
-    .fetch_optional(&state.pool)
+    let team = log_db("read", "teams.by_invite", 0, async {
+        Ok(sqlx::query_as::<_, TeamRow>(
+            r#"
+            SELECT id, name, owner_steam_id, invite_code, created_at, updated_at
+            FROM teams
+            WHERE invite_code = $1
+            "#,
+        )
+        .bind(invite_code)
+        .fetch_optional(&state.pool)
+        .await?)
+    })
     .await?;
     let Some(team) = team else {
         return Err(AppError::NotFound);
     };
-    sqlx::query(
-        r#"
-        INSERT INTO team_members (team_id, steam_id, role, joined_at)
-        VALUES ($1, $2, $3, NOW())
-        ON CONFLICT (team_id, steam_id) DO NOTHING
-        "#,
-    )
-    .bind(team.id)
-    .bind(&user.steam_id)
-    .bind(ROLE_MEMBER)
-    .execute(&state.pool)
+    log_db("write", "team_members.join", 1, async {
+        sqlx::query(
+            r#"
+            INSERT INTO team_members (team_id, steam_id, role, joined_at)
+            VALUES ($1, $2, $3, NOW())
+            ON CONFLICT (team_id, steam_id) DO NOTHING
+            "#,
+        )
+        .bind(team.id)
+        .bind(&user.steam_id)
+        .bind(ROLE_MEMBER)
+        .execute(&state.pool)
+        .await?;
+        Ok(())
+    })
     .await?;
     Ok(Json(detail_for(&state, &team, &user.steam_id).await?))
 }
@@ -374,11 +407,16 @@ async fn remove_member(
             ));
         }
     }
-    let removed = sqlx::query("DELETE FROM team_members WHERE team_id = $1 AND steam_id = $2")
-        .bind(team.id)
-        .bind(target)
-        .execute(&state.pool)
-        .await?;
+    let removed = log_db("write", "team_members.remove", 1, async {
+        Ok(
+            sqlx::query("DELETE FROM team_members WHERE team_id = $1 AND steam_id = $2")
+                .bind(team.id)
+                .bind(target)
+                .execute(&state.pool)
+                .await?,
+        )
+    })
+    .await?;
     if removed.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
@@ -396,39 +434,52 @@ async fn delete_team(
         return Err(AppError::Forbidden);
     }
     let mut tx = state.pool.begin().await?;
-    sqlx::query(
-        r#"
-        UPDATE demo_notes
-        SET visibility = 'private',
-            team_id = NULL,
-            share_slug = NULL,
-            version = version + 1,
-            updated_at = NOW()
-        WHERE team_id = $1
-        "#,
-    )
-    .bind(team.id)
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query(
-        r#"
-        UPDATE playbooks
-        SET visibility = 'private',
-            team_id = NULL,
-            share_slug = NULL,
-            version = version + 1,
-            updated_at = NOW()
-        WHERE team_id = $1
-        "#,
-    )
-    .bind(team.id)
-    .execute(&mut *tx)
-    .await?;
-    let deleted = sqlx::query("DELETE FROM teams WHERE id = $1 AND owner_steam_id = $2")
+    log_db("write", "demo_notes.unshare_team", 0, async {
+        sqlx::query(
+            r#"
+            UPDATE demo_notes
+            SET visibility = 'private',
+                team_id = NULL,
+                share_slug = NULL,
+                version = version + 1,
+                updated_at = NOW()
+            WHERE team_id = $1
+            "#,
+        )
         .bind(team.id)
-        .bind(&user.steam_id)
         .execute(&mut *tx)
         .await?;
+        Ok(())
+    })
+    .await?;
+    log_db("write", "playbooks.unshare_team", 0, async {
+        sqlx::query(
+            r#"
+            UPDATE playbooks
+            SET visibility = 'private',
+                team_id = NULL,
+                share_slug = NULL,
+                version = version + 1,
+                updated_at = NOW()
+            WHERE team_id = $1
+            "#,
+        )
+        .bind(team.id)
+        .execute(&mut *tx)
+        .await?;
+        Ok(())
+    })
+    .await?;
+    let deleted = log_db("write", "teams.delete", 1, async {
+        Ok(
+            sqlx::query("DELETE FROM teams WHERE id = $1 AND owner_steam_id = $2")
+                .bind(team.id)
+                .bind(&user.steam_id)
+                .execute(&mut *tx)
+                .await?,
+        )
+    })
+    .await?;
     if deleted.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }

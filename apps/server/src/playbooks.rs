@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::access::{authorize_share, resolve_share, Visibility};
 use crate::auth::routes::current_user;
 use crate::constants::{MAX_CLIENT_ID_LEN, MAX_MAP_NAME_LEN, MAX_PLAYBOOK_TITLE_LEN};
+use crate::db::{log_db, log_sql, DbRows};
 use crate::error::{AppError, AppResult};
 use crate::ids::is_unique_violation;
 use crate::payload::require_object_payload;
@@ -42,6 +43,12 @@ struct PlaybookRecord {
     version: i64,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+}
+
+impl DbRows for PlaybookRecord {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
 }
 
 #[derive(Serialize)]
@@ -151,10 +158,13 @@ async fn list_playbooks(
         ORDER BY updated_at DESC, id ASC
         "#
     );
-    let playbooks = sqlx::query_as::<_, PlaybookRecord>(&sql)
-        .bind(&user.steam_id)
-        .fetch_all(&state.pool)
-        .await?;
+    let playbooks = log_db("read", "playbooks.list", 0, async {
+        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
+            .bind(&user.steam_id)
+            .fetch_all(&state.pool)
+            .await?)
+    })
+    .await?;
     Ok(Json(PlaybookList { playbooks }))
 }
 
@@ -166,20 +176,26 @@ async fn find_by_client(
     let sql = format!(
         "SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE owner_steam_id = $1 AND client_id = $2"
     );
-    let row = sqlx::query_as::<_, PlaybookRecord>(&sql)
-        .bind(steam_id)
-        .bind(client_id)
-        .fetch_optional(&state.pool)
-        .await?;
+    let row = log_db("read", "playbooks.by_client", 0, async {
+        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
+            .bind(steam_id)
+            .bind(client_id)
+            .fetch_optional(&state.pool)
+            .await?)
+    })
+    .await?;
     Ok(row)
 }
 
 async fn find_by_id(state: &AppState, id: Uuid) -> AppResult<Option<PlaybookRecord>> {
     let sql = format!("SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE id = $1");
-    let row = sqlx::query_as::<_, PlaybookRecord>(&sql)
-        .bind(id)
-        .fetch_optional(&state.pool)
-        .await?;
+    let row = log_db("read", "playbooks.by_id", 0, async {
+        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?)
+    })
+    .await?;
     Ok(row)
 }
 
@@ -223,18 +239,21 @@ async fn write_playbook(write: PlaybookWrite<'_>) -> AppResult<PlaybookRecord> {
                 RETURNING {PLAYBOOK_COLUMNS}
                 "#
             );
-            sqlx::query_as::<_, PlaybookRecord>(&sql)
-                .bind(id)
-                .bind(&book.client_id)
-                .bind(steam_id)
-                .bind(&book.title)
-                .bind(&book.map_name)
-                .bind(share.visibility.as_str())
-                .bind(share.team_id)
-                .bind(&share.share_slug)
-                .bind(payload)
-                .fetch_one(&state.pool)
-                .await
+            log_sql("write", "playbooks.insert", 1, async {
+                sqlx::query_as::<_, PlaybookRecord>(&sql)
+                    .bind(id)
+                    .bind(&book.client_id)
+                    .bind(steam_id)
+                    .bind(&book.title)
+                    .bind(&book.map_name)
+                    .bind(share.visibility.as_str())
+                    .bind(share.team_id)
+                    .bind(&share.share_slug)
+                    .bind(payload)
+                    .fetch_one(&state.pool)
+                    .await
+            })
+            .await
         } else {
             let sql = format!(
                 r#"
@@ -252,18 +271,21 @@ async fn write_playbook(write: PlaybookWrite<'_>) -> AppResult<PlaybookRecord> {
                 RETURNING {PLAYBOOK_COLUMNS}
                 "#
             );
-            sqlx::query_as::<_, PlaybookRecord>(&sql)
-                .bind(id)
-                .bind(&book.client_id)
-                .bind(&book.title)
-                .bind(&book.map_name)
-                .bind(share.visibility.as_str())
-                .bind(share.team_id)
-                .bind(&share.share_slug)
-                .bind(payload)
-                .bind(steam_id)
-                .fetch_one(&state.pool)
-                .await
+            log_sql("write", "playbooks.update", 1, async {
+                sqlx::query_as::<_, PlaybookRecord>(&sql)
+                    .bind(id)
+                    .bind(&book.client_id)
+                    .bind(&book.title)
+                    .bind(&book.map_name)
+                    .bind(share.visibility.as_str())
+                    .bind(share.team_id)
+                    .bind(&share.share_slug)
+                    .bind(payload)
+                    .bind(steam_id)
+                    .fetch_one(&state.pool)
+                    .await
+            })
+            .await
         };
         match result {
             Ok(row) => return Ok(row),
@@ -358,11 +380,15 @@ async fn delete_playbook(
     if existing.owner_steam_id != user.steam_id {
         return Err(AppError::Forbidden);
     }
-    sqlx::query("DELETE FROM playbooks WHERE id = $1 AND owner_steam_id = $2")
-        .bind(path.id)
-        .bind(&user.steam_id)
-        .execute(&state.pool)
-        .await?;
+    log_db("write", "playbooks.delete", 1, async {
+        sqlx::query("DELETE FROM playbooks WHERE id = $1 AND owner_steam_id = $2")
+            .bind(path.id)
+            .bind(&user.steam_id)
+            .execute(&state.pool)
+            .await?;
+        Ok(())
+    })
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -376,10 +402,13 @@ async fn shared_playbook(
         return Err(AppError::NotFound);
     }
     let sql = format!("SELECT {PLAYBOOK_COLUMNS} FROM playbooks WHERE share_slug = $1");
-    let row = sqlx::query_as::<_, PlaybookRecord>(&sql)
-        .bind(slug)
-        .fetch_optional(&state.pool)
-        .await?;
+    let row = log_db("read", "playbooks.shared", 0, async {
+        Ok(sqlx::query_as::<_, PlaybookRecord>(&sql)
+            .bind(slug)
+            .fetch_optional(&state.pool)
+            .await?)
+    })
+    .await?;
     let Some(row) = row else {
         return Err(AppError::NotFound);
     };

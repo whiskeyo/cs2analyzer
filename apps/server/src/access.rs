@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::auth::routes::optional_user;
 use crate::constants::{VISIBILITY_LINK, VISIBILITY_TEAM};
+use crate::db::log_db;
 use crate::error::{AppError, AppResult};
 use crate::ids::random_code;
 use crate::membership::is_member;
@@ -71,10 +72,15 @@ pub async fn resolve_share(
                     "team_id is required when visibility is team".to_string(),
                 ));
             };
-            let exists = sqlx::query_scalar::<_, i32>("SELECT 1 FROM teams WHERE id = $1")
-                .bind(team_id)
-                .fetch_optional(&state.pool)
-                .await?;
+            let exists = log_db("read", "teams.exists", 0, async {
+                Ok(
+                    sqlx::query_scalar::<_, i32>("SELECT 1 FROM teams WHERE id = $1")
+                        .bind(team_id)
+                        .fetch_optional(&state.pool)
+                        .await?,
+                )
+            })
+            .await?;
             if exists.is_none() {
                 return Err(AppError::BadRequest("unknown team".to_string()));
             }

@@ -163,7 +163,7 @@ pub async fn delete_session(pool: &PgPool, token_hash: &str) -> AppResult<()> {
     .await
 }
 
-async fn log_db<T, F>(
+pub(crate) async fn log_db<T, F>(
     db_op: &'static str,
     table: &'static str,
     rows_hint: u64,
@@ -190,8 +190,36 @@ where
     result
 }
 
-trait DbRows {
+pub(crate) trait DbRows {
     fn row_count(&self, hint: u64) -> u64;
+}
+
+/// Log a query whose caller still needs the raw `sqlx::Error` (unique-violation retries).
+pub(crate) async fn log_sql<T, F>(
+    db_op: &'static str,
+    table: &'static str,
+    rows_hint: u64,
+    fut: F,
+) -> Result<T, sqlx::Error>
+where
+    F: Future<Output = Result<T, sqlx::Error>>,
+    T: DbRows,
+{
+    let started = Instant::now();
+    let result = fut.await;
+    let duration_ms = started.elapsed().as_millis() as u64;
+    match &result {
+        Ok(value) => tracing::info!(
+            db_op,
+            table,
+            duration_ms,
+            rows = value.row_count(rows_hint),
+            status = "ok",
+            "db query"
+        ),
+        Err(_) => tracing::info!(db_op, table, duration_ms, status = "error", "db query"),
+    }
+    result
 }
 
 impl DbRows for () {
@@ -206,8 +234,38 @@ impl DbRows for User {
     }
 }
 
-impl DbRows for Option<User> {
+impl<T> DbRows for Option<T> {
     fn row_count(&self, _hint: u64) -> u64 {
         u64::from(self.is_some())
+    }
+}
+
+impl<T> DbRows for Vec<T> {
+    fn row_count(&self, _hint: u64) -> u64 {
+        self.len() as u64
+    }
+}
+
+impl DbRows for String {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
+}
+
+impl DbRows for i32 {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
+}
+
+impl DbRows for i64 {
+    fn row_count(&self, _hint: u64) -> u64 {
+        1
+    }
+}
+
+impl DbRows for sqlx::postgres::PgQueryResult {
+    fn row_count(&self, _hint: u64) -> u64 {
+        self.rows_affected()
     }
 }
