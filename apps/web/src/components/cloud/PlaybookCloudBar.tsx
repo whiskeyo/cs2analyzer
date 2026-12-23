@@ -76,6 +76,7 @@ export function PlaybookCloudBar({ book }: { book: Playbook | null }) {
           <div className="cloud-bar-actions">
             <button
               type="button"
+              className="ghost"
               disabled={busy || (visibility === "team" && teamId === "")}
               onClick={() => {
                 setBusy(true);

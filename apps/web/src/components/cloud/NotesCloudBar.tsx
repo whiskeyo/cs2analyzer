@@ -85,6 +85,7 @@ export function NotesCloudBar({
       <div className="cloud-bar-actions">
         <button
           type="button"
+          className="ghost"
           disabled={busy || (visibility === "team" && teamId === "")}
           onClick={() => {
             setBusy(true);

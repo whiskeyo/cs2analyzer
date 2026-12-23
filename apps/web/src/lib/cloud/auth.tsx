@@ -18,6 +18,7 @@ interface AuthState {
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
   devLogin: (steamId: string, displayName: string) => Promise<void>;
+  updateDisplayName: (displayName: string) => Promise<void>;
 }
 
 const DISABLED: AuthState = {
@@ -27,6 +28,7 @@ const DISABLED: AuthState = {
   refresh: async () => undefined,
   logout: async () => undefined,
   devLogin: async () => undefined,
+  updateDisplayName: async () => undefined,
 };
 
 const AuthContext = createContext<AuthState>(DISABLED);
@@ -98,9 +100,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
+  const updateDisplayName = useCallback(async (displayName: string) => {
+    const me = await apiJson<Me>("/api/v1/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify({ displayName }),
+    });
+    setUser(me);
+  }, []);
+
   const value = useMemo<AuthState>(
-    () => ({ enabled, ready, user, refresh, logout, devLogin }),
-    [enabled, ready, user, refresh, logout, devLogin],
+    () => ({ enabled, ready, user, refresh, logout, devLogin, updateDisplayName }),
+    [enabled, ready, user, refresh, logout, devLogin, updateDisplayName],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

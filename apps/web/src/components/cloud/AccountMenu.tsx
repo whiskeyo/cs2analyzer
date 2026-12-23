@@ -5,6 +5,33 @@ import { useAuth } from "@/lib/cloud/auth";
 import { devAuthEnabled, steamLoginUrl } from "@/lib/cloud/config";
 import { TeamsModal } from "./TeamsModal";
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? "";
+  const second = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
+  return `${first}${second}`.toUpperCase() || "?";
+}
+
+function AccountAvatar({ name, url }: { name: string; url: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) {
+    return (
+      <span className="account-avatar account-avatar-fallback" aria-hidden="true">
+        {initials(name)}
+      </span>
+    );
+  }
+  return (
+    <img
+      className="account-avatar"
+      src={url}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function AccountMenu() {
   const auth = useAuth();
   const messages = useMessages();
@@ -17,7 +44,9 @@ export function AccountMenu() {
   const [openedInvite, setOpenedInvite] = useState("");
   const [steamId, setSteamId] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [editName, setEditName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (invite && auth.user && openedInvite !== invite) {
     setOpenedInvite(invite);
@@ -45,19 +74,27 @@ export function AccountMenu() {
                   });
                 }}
               >
-                <input
-                  aria-label={cloud.steamId}
-                  value={steamId}
-                  autoComplete="off"
-                  onChange={(event) => setSteamId(event.target.value)}
-                />
-                <input
-                  aria-label={cloud.displayName}
-                  value={displayName}
-                  autoComplete="off"
-                  onChange={(event) => setDisplayName(event.target.value)}
-                />
-                <button type="submit">{cloud.signIn}</button>
+                <label className="cloud-field">
+                  <span>{cloud.steamId}</span>
+                  <input
+                    aria-label={cloud.steamId}
+                    value={steamId}
+                    autoComplete="off"
+                    onChange={(event) => setSteamId(event.target.value)}
+                  />
+                </label>
+                <label className="cloud-field">
+                  <span>{cloud.displayName}</span>
+                  <input
+                    aria-label={cloud.displayName}
+                    value={displayName}
+                    autoComplete="off"
+                    onChange={(event) => setDisplayName(event.target.value)}
+                  />
+                </label>
+                <button type="submit" className="ghost">
+                  {cloud.signIn}
+                </button>
                 {error ? (
                   <p className="error" role="alert">
                     {error}
@@ -75,21 +112,65 @@ export function AccountMenu() {
     );
   }
 
+  const user = auth.user;
+
   return (
     <div className="account">
       <button
         type="button"
-        className="ghost"
+        className="ghost account-toggle"
         aria-label={cloud.account}
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen((open) => !open)}
+        onClick={() => {
+          setMenuOpen((open) => !open);
+          setEditName(user.display_name);
+          setError(null);
+        }}
       >
-        {auth.user.display_name}
+        <AccountAvatar name={user.display_name} url={user.avatar_url} />
+        <span className="account-name">{user.display_name}</span>
       </button>
       {menuOpen ? (
         <div className="account-pop" role="menu">
+          <div className="account-identity">
+            <AccountAvatar name={user.display_name} url={user.avatar_url} />
+            <span>{user.display_name}</span>
+          </div>
+          <form
+            className="account-name-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSaving(true);
+              setError(null);
+              void auth
+                .updateDisplayName(editName.trim())
+                .catch((err: unknown) => {
+                  setError(err instanceof Error ? err.message : cloud.syncFailed);
+                })
+                .finally(() => setSaving(false));
+            }}
+          >
+            <label className="cloud-field">
+              <span>{cloud.displayName}</span>
+              <input
+                aria-label={cloud.displayName}
+                value={editName}
+                autoComplete="off"
+                onChange={(event) => setEditName(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="ghost" disabled={saving || editName.trim() === ""}>
+              {saving ? cloud.savingName : cloud.saveName}
+            </button>
+          </form>
+          {error ? (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          ) : null}
           <button
             type="button"
+            className="ghost"
             role="menuitem"
             onClick={() => {
               setMenuOpen(false);
@@ -100,6 +181,7 @@ export function AccountMenu() {
           </button>
           <button
             type="button"
+            className="ghost"
             role="menuitem"
             onClick={() => {
               setMenuOpen(false);

@@ -238,7 +238,7 @@ export function TeamsModal({
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy || name.trim() === ""}>
+        <button type="submit" className="ghost" disabled={busy || name.trim() === ""}>
           {cloud.createTeam}
         </button>
       </form>
@@ -263,7 +263,7 @@ export function TeamsModal({
             onChange={(event) => setInvite(event.target.value)}
           />
         </label>
-        <button type="submit" disabled={busy || invite.trim() === ""}>
+        <button type="submit" className="ghost" disabled={busy || invite.trim() === ""}>
           {cloud.join}
         </button>
       </form>

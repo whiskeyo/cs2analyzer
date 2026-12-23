@@ -62,6 +62,8 @@ export interface ChromeMessages {
     signIn: string;
     steamId: string;
     displayName: string;
+    saveName: string;
+    savingName: string;
     syncNotes: string;
     syncPlaybook: string;
     syncing: string;
@@ -91,6 +93,14 @@ export interface ChromeMessages {
     loading: string;
     strats: string;
     rounds: string;
+  };
+  header: {
+    export: string;
+    exportCsv: string;
+    exportPdf: string;
+    exporting: string;
+    exportCsvAggregated: string;
+    exportPdfAggregated: string;
   };
 }
 
@@ -155,6 +165,8 @@ export const en = {
     signIn: "Sign in",
     steamId: "Steam ID",
     displayName: "Display name",
+    saveName: "Save name",
+    savingName: "Saving…",
     syncNotes: "Sync notes",
     syncPlaybook: "Sync playbook",
     syncing: "Syncing…",
@@ -184,6 +196,14 @@ export const en = {
     loading: "Loading…",
     strats: "Strats",
     rounds: "Rounds",
+  },
+  header: {
+    export: "Export",
+    exportCsv: "Export CSV",
+    exportPdf: "Export PDF",
+    exporting: "Exporting…",
+    exportCsvAggregated: "Export CSV is per-demo; switch off Aggregated",
+    exportPdfAggregated: "Export PDF is per-demo; switch off Aggregated",
   },
 } satisfies ChromeMessages;
 
@@ -248,6 +268,8 @@ export const pl = {
     signIn: "Zaloguj się",
     steamId: "Steam ID",
     displayName: "Nazwa",
+    saveName: "Zapisz nazwę",
+    savingName: "Zapisywanie…",
     syncNotes: "Synchronizuj notatki",
     syncPlaybook: "Synchronizuj playbook",
     syncing: "Synchronizacja…",
@@ -278,6 +300,14 @@ export const pl = {
     loading: "Ładowanie…",
     strats: "Straty",
     rounds: "Rundy",
+  },
+  header: {
+    export: "Eksport",
+    exportCsv: "Eksport CSV",
+    exportPdf: "Eksport PDF",
+    exporting: "Eksportowanie…",
+    exportCsvAggregated: "Eksport CSV dotyczy jednej demki; wyłącz Widok zbiorczy",
+    exportPdfAggregated: "Eksport PDF dotyczy jednej demki; wyłącz Widok zbiorczy",
   },
 } satisfies ChromeMessages;
 

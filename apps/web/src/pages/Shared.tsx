@@ -117,7 +117,10 @@ export function Shared() {
       ) : null}
       {phase === "signin" ? (
         <p>
-          {cloud.signInToOpen} <a href={steamLoginUrl()}>{cloud.signInSteam}</a>
+          {cloud.signInToOpen}{" "}
+          <a className="ghost account-link" href={steamLoginUrl()}>
+            {cloud.signInSteam}
+          </a>
         </p>
       ) : null}
       {phase === "ready" && book && parsedBook && page ? (
@@ -152,6 +155,7 @@ export function Shared() {
           />
           <button
             type="button"
+            className="ghost"
             onClick={() => {
               void importSharedPlaybook(book.payload).then((saved) => {
                 setNotice(saved ? cloud.imported : cloud.syncFailed);
@@ -182,6 +186,7 @@ export function Shared() {
           </ul>
           <button
             type="button"
+            className="ghost"
             onClick={() => {
               void importSharedNote(note.payload).then((saved) => {
                 setNotice(saved ? cloud.imported : cloud.syncFailed);
