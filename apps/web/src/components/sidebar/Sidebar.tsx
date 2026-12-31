@@ -24,6 +24,7 @@ import { weaponHeadshotLabel } from "@/lib/weapons/weapons";
 import type { Replay } from "@/lib/replay/replayTypes";
 import { Utility } from "./Utility";
 import { WeaponIcon } from "@/components/weapons/WeaponIcon";
+import { MatchGroupHits } from "./MatchGroupHits";
 import { SeriesBucketPanel } from "./SeriesBucketPanel";
 import { SeriesUtilList } from "./SeriesUtilList";
 import { SeriesActionList } from "./SeriesActionList";
@@ -179,6 +180,7 @@ export const Sidebar = memo(function Sidebar() {
         {activeTab === "action" && (
           <>
             {seriesMode && <SeriesBucketPanel />}
+            {!seriesMode && <MatchGroupHits replay={replay} places={places} selected={selected} />}
             {showSeriesAction ? (
               <SeriesActionList beats={habits.seriesActionBeats} onJump={habits.playRound} />
             ) : (

@@ -6,6 +6,7 @@ CS2 Analyzer is a web application that can be used for free, by everyone. It ser
     - Watch the 2D replay with live HUD, killfeed and scoreboard, including own [Rating System](/rating).
     - Review each player's game: won/lost opening duels, trade kills, deaths with unused nades, etc.
     - Check the game summary: executes, pushes, retakes, fights.
+    - See where each side spends time: layout-group shares for T or CT, optional buy type, and the selected player.
     - List the utility from the whole game: who, what nade, where thrown and what effects it had (flashed enemies and teammates, dealt damage).
     - Make notes for each round (drawings, arrows, textboxes and bookmarks) and export them to PDF, either in native, dark mode, or white mode dedicated for printing.
 - Multi-demo analyzer, in which you can:

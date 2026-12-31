@@ -38,4 +38,13 @@ describe("chrome messages", () => {
     expect(en.playbook.photoTitlePlaceholder.toLowerCase()).not.toMatch(/viewer/);
     expect(pl.playbook.photoTitlePlaceholder.toLowerCase()).not.toMatch(/viewer/);
   });
+
+  it("translates layout-group hit copy", () => {
+    expect(en.groupHits.hintSide).toMatch(/layout group/);
+    expect(pl.groupHits.hintSide.length).toBeGreaterThan(0);
+    expect(en.groupHits.hintPlayer).toMatch(/player/);
+    expect(pl.groupHits.empty.length).toBeGreaterThan(0);
+    expect(en.groupHits.hintSide.toLowerCase()).not.toMatch(/viewer/);
+    expect(pl.groupHits.hintSide.toLowerCase()).not.toMatch(/viewer/);
+  });
 });
