@@ -152,6 +152,7 @@ function AnalyzerPlayback({ children }: { children: ReactNode }) {
   const matchPaths = useMatchPaths({
     replay,
     selected: view.selected,
+    tick: playback.tick,
     enabled: replay != null && !isAggregatedView(session.series, habits),
     mergeDistance: settings.pathBranchMergeDistance,
     stepDistance: settings.pathBranchStepDistance,
