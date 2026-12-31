@@ -27,6 +27,7 @@ import { habitsKeyPatch, radarSelectPatch } from "./playerSelection";
 import { usePlayerSync } from "./usePlayerSync";
 import { useSession } from "./sessionState";
 import { useSeriesHabits, type SeriesHabitsState } from "./useSeriesHabits";
+import { useMatchPaths, type MatchPathsState } from "./useMatchPaths";
 import { useViewState, type ViewState } from "./viewState";
 
 export interface AnalyzerState {
@@ -34,6 +35,7 @@ export interface AnalyzerState {
   review: ReviewSession;
   view: ViewState;
   habits: SeriesHabitsState;
+  matchPaths: MatchPathsState;
   cal: MapCalibration | undefined;
   places: MapPlaces | null;
 }
@@ -147,6 +149,15 @@ function AnalyzerPlayback({ children }: { children: ReactNode }) {
     pathBranchMinShare: settings.pathBranchMinShare,
   });
 
+  const matchPaths = useMatchPaths({
+    replay,
+    selected: view.selected,
+    enabled: replay != null && !isAggregatedView(session.series, habits),
+    mergeDistance: settings.pathBranchMergeDistance,
+    stepDistance: settings.pathBranchStepDistance,
+    minShare: settings.pathBranchMinShare,
+  });
+
   const bucketActive = isBucketOverlayActive(session.series, habits);
   useLayoutEffect(() => {
     bucketTransportRef.current = bucketActive;
@@ -235,10 +246,11 @@ function AnalyzerPlayback({ children }: { children: ReactNode }) {
       review,
       view: viewOut,
       habits: habitsOut,
+      matchPaths,
       cal,
       places,
     }),
-    [playbackOut, review, viewOut, habitsOut, cal, places],
+    [playbackOut, review, viewOut, habitsOut, matchPaths, cal, places],
   );
 
   return <AnalyzerContext.Provider value={value}>{children}</AnalyzerContext.Provider>;

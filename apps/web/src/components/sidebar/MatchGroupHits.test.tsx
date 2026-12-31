@@ -111,10 +111,75 @@ describe("MatchGroupHits", () => {
     expect(list).toHaveTextContent("0%");
   });
 
-  it("hides the section when the map has no layout groups", () => {
-    const { container } = render(
-      <MatchGroupHits replay={replayWithSides()} places={null} selected={null} />,
+  it("keeps side and buy filters when the map has no layout groups", () => {
+    render(<MatchGroupHits replay={replayWithSides()} places={null} selected={null} />);
+    expect(screen.getByRole("toolbar", { name: "Layout group side" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Layout group hits" })).not.toBeInTheDocument();
+  });
+
+  it("reports Overall runs that min share left off the tree", () => {
+    render(
+      <MatchGroupHits
+        replay={replayWithSides()}
+        places={places()}
+        selected={null}
+        overlay={{
+          trails: [
+            {
+              demoId: "replay",
+              roundNumber: 1,
+              jumpTick: 0,
+              tps: 64,
+              steamId: 1,
+              playerName: "Alice",
+              color: "#fff",
+              points: [
+                { x: 0, y: 0, z: 0, tick: 0, yaw: 0 },
+                { x: 400, y: 0, z: 0, tick: 64, yaw: 0 },
+              ],
+              deathAt: null,
+              deathTick: null,
+              survivedAt: null,
+              survivedTick: null,
+            },
+            {
+              demoId: "replay",
+              roundNumber: 1,
+              jumpTick: 0,
+              tps: 64,
+              steamId: 2,
+              playerName: "Bob",
+              color: "#fff",
+              points: [
+                { x: 0, y: 0, z: 0, tick: 0, yaw: 0 },
+                { x: 0, y: 800, z: 0, tick: 64, yaw: 0 },
+              ],
+              deathAt: null,
+              deathTick: null,
+              survivedAt: null,
+              survivedTick: null,
+            },
+          ],
+          branches: [
+            {
+              points: [
+                { x: 0, y: 0 },
+                { x: 400, y: 0 },
+              ],
+              runCount: 1,
+              totalRuns: 2,
+              share: 0.5,
+              label: "50% (1/2)",
+              labelAt: { x: 200, y: 0 },
+            },
+          ],
+          branchOptions: { mergeDistance: 50, minShare: 0.05, stepDistance: 100 },
+          nades: [],
+          roundCount: 1,
+          windowSec: 20,
+        }}
+      />,
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByText(/1 runs sit off the drawn forks/)).toBeInTheDocument();
   });
 });

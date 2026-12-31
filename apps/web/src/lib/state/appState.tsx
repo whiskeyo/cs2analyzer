@@ -14,6 +14,7 @@ import {
   type AnalyzerState,
 } from "./analyzerState";
 import { idleHabits, idlePlayback, idleView } from "./idleAnalyzer";
+import { idleMatchPaths, type MatchPathsState } from "./useMatchPaths";
 import { SessionProvider, useSession, type SessionState } from "./sessionState";
 import type { Status } from "./status";
 import type { SeriesHabitsState } from "./useSeriesHabits";
@@ -22,6 +23,7 @@ import type { ViewState } from "./viewState";
 const IDLE_PLAYBACK = idlePlayback();
 const IDLE_VIEW = idleView();
 const IDLE_HABITS = idleHabits();
+const IDLE_MATCH_PATHS = idleMatchPaths();
 
 export interface AppState {
   status: Status;
@@ -30,6 +32,8 @@ export interface AppState {
   review: ReviewSession;
   view: ViewState;
   habits: SeriesHabitsState;
+  /** Single-demo Overall path tree for the Action-tab side / buy / player filter. */
+  matchPaths: MatchPathsState;
   /** Radar calibration for the loaded map, or undefined until it is fetched. */
   cal: MapCalibration | undefined;
   /** Callout layout for the loaded map. Null when the map has no callouts. */
@@ -73,6 +77,7 @@ export function useApp(): AppState {
     review: analyzer?.review ?? notes,
     view: analyzer?.view ?? IDLE_VIEW,
     habits: analyzer?.habits ?? IDLE_HABITS,
+    matchPaths: analyzer?.matchPaths ?? IDLE_MATCH_PATHS,
     cal: analyzer?.cal,
     places: analyzer?.places ?? null,
   };

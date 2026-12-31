@@ -117,7 +117,7 @@ export function bucketWindowSecForFilter(series: DemoSeries, filter: SeriesFilte
   return max;
 }
 
-function playerDeathInRound(
+export function playerDeathInRound(
   replay: Replay,
   player: number,
   round: Round,
@@ -215,7 +215,7 @@ function throwerOnFocalTeam(
 }
 
 /** Inclusive last tick to sample: this round only, never the next freeze/spawn. */
-function trailStopTick(replay: Replay, round: Round, windowUntil: number): number {
+export function trailStopTick(replay: Replay, round: Round, windowUntil: number): number {
   let stop = Math.min(windowUntil, round.end_tick);
   for (const other of replay.rounds) {
     if (other.start_tick <= round.start_tick) continue;
@@ -225,7 +225,7 @@ function trailStopTick(replay: Replay, round: Round, windowUntil: number): numbe
   return stop;
 }
 
-function sampleForwardTrail(
+export function sampleForwardTrail(
   replay: Replay,
   player: number,
   fromTick: number,
@@ -251,7 +251,7 @@ function sampleForwardTrail(
   return out;
 }
 
-function overlayFromTrails(
+export function overlayFromTrails(
   trails: HabitsTrail[],
   nades: HabitsNade[],
   roundCount: number,

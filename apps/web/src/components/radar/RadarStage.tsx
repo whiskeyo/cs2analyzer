@@ -34,7 +34,7 @@ import { SpectatorEconomy } from "./SpectatorEconomy";
  * prop-driven so they can be rendered without a provider.
  */
 export function RadarStage() {
-  const { session, playback, review, view, cal, habits } = useApp();
+  const { session, playback, review, view, cal, habits, matchPaths } = useApp();
   const { settings } = useUserSettings();
   const { pathname } = useLocation();
   const timeline = useStatsTimelinePanel();
@@ -45,6 +45,8 @@ export function RadarStage() {
   if (!replay) return null;
   const { tick } = playback;
   const habitsOnly = habits.overlay != null;
+  const pathOverlay = habitsOnly ? null : (matchPaths?.overlay ?? null);
+  const radarOverlay = habits.overlay ?? pathOverlay;
   const aggregated = isAggregatedView(session.series, habits);
   const round = currentRound(replay, tick);
   const notesQuery = {
@@ -184,16 +186,16 @@ export function RadarStage() {
           summaryFilter={review.summaryFilter}
           viewEpoch={view.viewEpoch}
           floorMode={review.floorMode}
-          habitsOverlay={habits.overlay}
-          habitsOverlayDisplay={habits.overlayDisplay}
-          habitsShowTrails={habits.overlayTrails}
-          habitsShowArrows={habits.overlayArrows}
+          habitsOverlay={radarOverlay}
+          habitsOverlayDisplay={habitsOnly ? habits.overlayDisplay : "overall"}
+          habitsShowTrails={habitsOnly ? habits.overlayTrails : pathOverlay != null}
+          habitsShowArrows={habitsOnly ? habits.overlayArrows : false}
           habitsNadeFilter={habits.nadeFilter}
-          habitsNadesOn={habits.nadesOn}
+          habitsNadesOn={habitsOnly ? habits.nadesOn : false}
           habitsNadeOpacity={habits.nadeOpacity}
           habitsPlaySecRef={habitsOnly ? habits.bucketPlaySecRef : undefined}
           habitsOnly={habitsOnly}
-          onHabitsJump={habits.playRound}
+          onHabitsJump={habitsOnly ? habits.playRound : undefined}
           radarGray={settings.radarGray}
         />
         <PawnLegend entries={pawnLegend} />

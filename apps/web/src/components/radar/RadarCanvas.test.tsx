@@ -228,6 +228,55 @@ describe("RadarCanvas", () => {
     expect(onSelect).toHaveBeenCalled();
   });
 
+  it("still selects players when a single-demo Overall overlay is painted", () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <RadarCanvas
+        {...canvasProps({
+          onSelect,
+          selected: null,
+          habitsOverlay: { demos: [], focalTeam: "A" } as never,
+          habitsOnly: false,
+        })}
+      />,
+    );
+    const wrap = container.querySelector(".radar-wrap") as HTMLElement;
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    Object.defineProperty(wrap, "clientWidth", { value: 400, configurable: true });
+    Object.defineProperty(wrap, "clientHeight", { value: 400, configurable: true });
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 400,
+        height: 400,
+        right: 400,
+        bottom: 400,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    fireEvent.click(canvas, { clientX: 200, clientY: 200 });
+    expect(onSelect).toHaveBeenCalled();
+  });
+
+  it("does not select players on the Aggregated habits radar", () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <RadarCanvas
+        {...canvasProps({
+          onSelect,
+          selected: null,
+          habitsOverlay: { demos: [], focalTeam: "A" } as never,
+          habitsOnly: true,
+        })}
+      />,
+    );
+    const canvas = container.querySelector("canvas") as HTMLCanvasElement;
+    fireEvent.click(canvas, { clientX: 200, clientY: 200 });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("uses crosshair cursor for drawing tools", () => {
     const { container } = render(<RadarCanvas {...canvasProps({ tool: "pen" })} />);
     expect(container.querySelector(".radar-wrap")).toHaveStyle({
