@@ -83,6 +83,13 @@ function sidebarAppState({
       reviewTabEpoch: 0,
     },
     places: null,
+    matchPaths: {
+      side: "CT" as const,
+      kind: "all" as const,
+      setSide: vi.fn(),
+      setKind: vi.fn(),
+      overlay: null,
+    },
     habits: {
       aggregated: false,
       playerKey: null,

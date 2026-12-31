@@ -38,6 +38,22 @@ export interface ChromeMessages {
     close: string;
     removePhoto: string;
   };
+  groupHits: {
+    hintSide: string;
+    hintPlayer: string;
+    list: string;
+    side: string;
+    all: string;
+    pistol: string;
+    eco: string;
+    force: string;
+    full: string;
+    empty: string;
+    pathHintSide: string;
+    pathHintPlayer: string;
+    pathMeta: string;
+    hiddenRuns: string;
+  };
 }
 
 export const en = {
@@ -77,6 +93,24 @@ export const en = {
     close: "Close",
     removePhoto: "Remove {name}",
   },
+  groupHits: {
+    hintSide: "Share of time this side spent in each layout group",
+    hintPlayer: "Share of time this player spent in each layout group",
+    list: "Layout group hits",
+    side: "Layout group side",
+    all: "All",
+    pistol: "Pistol",
+    eco: "Eco",
+    force: "Force",
+    full: "Full",
+    empty: "No layout-group samples for this filter.",
+    pathHintSide:
+      "Overall forks for this side. Rare runs below the min-share cutoff stay off the tree.",
+    pathHintPlayer:
+      "Overall forks for this player. Rare runs below the min-share cutoff stay off the tree.",
+    pathMeta: "{runs} runs · {branches} branches",
+    hiddenRuns: "{count} runs sit off the drawn forks",
+  },
 } satisfies ChromeMessages;
 
 export const pl = {
@@ -115,6 +149,24 @@ export const pl = {
     delete: "Usuń",
     close: "Zamknij",
     removePhoto: "Usuń {name}",
+  },
+  groupHits: {
+    hintSide: "Udział czasu, jaki ta strona spędziła w każdej grupie układu",
+    hintPlayer: "Udział czasu, jaki ten gracz spędził w każdej grupie układu",
+    list: "Trafienia grup układu",
+    side: "Strona grup układu",
+    all: "Wszystkie",
+    pistol: "Pistol",
+    eco: "Eco",
+    force: "Force",
+    full: "Full",
+    empty: "Brak próbek grup układu dla tego filtra.",
+    pathHintSide:
+      "Rozgałęzienia Overall dla tej strony. Rzadkie biegi poniżej progu min share zostają poza drzewem.",
+    pathHintPlayer:
+      "Rozgałęzienia Overall dla tego gracza. Rzadkie biegi poniżej progu min share zostają poza drzewem.",
+    pathMeta: "{runs} biegów · {branches} rozgałęzień",
+    hiddenRuns: "{count} biegów leży poza narysowanymi rozgałęzieniami",
   },
 } satisfies ChromeMessages;
 

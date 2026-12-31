@@ -1,12 +1,14 @@
 import { NADE_LABEL, NADE_WEAPON } from "@/lib/match/roundEvents";
-import { formatGroupHitPercent, type SeriesGroupHits } from "@/lib/parse/seriesGroupHits";
+import { useMessages } from "@/lib/i18n/messages";
 import { useApp } from "@/lib/state/appState";
 import { isMultiDemoSeries } from "@/lib/parse/seriesMode";
 import { WeaponIcon } from "@/components/weapons/WeaponIcon";
+import { GroupHits } from "./GroupHits";
 
 /** Series util / action / util-set counts for the active habits bucket. */
 export function SeriesBucketPanel() {
   const { session, habits } = useApp();
+  const copy = useMessages().groupHits;
   if (!isMultiDemoSeries(session.series)) return null;
 
   const { util, action, utilSets, filter } = habits;
@@ -19,7 +21,7 @@ export function SeriesBucketPanel() {
         {util && <span className="muted"> · {util.roundCount} rounds</span>}
       </h3>
 
-      <GroupHits hits={habits.groupHits} />
+      <GroupHits hits={habits.groupHits} hint={copy.hintSide} />
 
       {utilSets && utilSets.entries.length > 0 && (
         <>
@@ -76,31 +78,5 @@ export function SeriesBucketPanel() {
         <p className="muted tab-hint">No rounds in this bucket across the series.</p>
       )}
     </section>
-  );
-}
-
-/** Share of sampled time this side spent in each layout filter group. */
-function GroupHits({ hits }: { hits: SeriesGroupHits | null | undefined }) {
-  if (!hits || hits.roundCount === 0 || hits.entries.length === 0) return null;
-  return (
-    <>
-      <p className="tab-hint">Share of time this side spent in each layout group</p>
-      <ul className="series-group-list" aria-label="Layout group hits">
-        {hits.entries.map((entry) => {
-          const percent = formatGroupHitPercent(entry.samples, hits.sampleCount);
-          return (
-            <li key={entry.id} className="series-group-row">
-              <span className="series-group-label" title={`${entry.label} ${percent}`}>
-                {entry.label}
-              </span>
-              <span className="series-group-track" aria-hidden="true">
-                <span className="series-group-fill" style={{ width: `${entry.share * 100}%` }} />
-              </span>
-              <span className="series-group-count">{percent}</span>
-            </li>
-          );
-        })}
-      </ul>
-    </>
   );
 }

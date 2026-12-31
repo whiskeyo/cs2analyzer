@@ -62,6 +62,25 @@ function buyKindForSide(replay: Replay, tick: number, ct: boolean): RoundKind {
   return "full";
 }
 
+/** Pistol / eco / force / full for one side at freeze. Same buckets as series tags. */
+export function roundKindForSide(
+  replay: Replay,
+  round: Round,
+  side: Side,
+  halfRosters: ReturnType<typeof regulationHalfRosters> = regulationHalfRosters(replay),
+): RoundKind {
+  const freeze = round.freeze_end_tick || round.start_tick;
+  if (
+    isPistolRound(round.number, replay.match_info, {
+      tick: freeze,
+      rounds: halfRosters,
+    })
+  ) {
+    return "pistol";
+  }
+  return buyKindForSide(replay, freeze, side === "CT");
+}
+
 function isOvertime(round: Round): boolean {
   return round.number >= FIRST_OVERTIME_ROUND;
 }
@@ -89,12 +108,7 @@ export function tagRounds(
 
     const freeze = round.freeze_end_tick || round.start_tick;
     const ot = isOvertime(round);
-    const kind: RoundKind = isPistolRound(round.number, replay.match_info, {
-      tick: freeze,
-      rounds: halfRosters,
-    })
-      ? "pistol"
-      : buyKindForSide(replay, freeze, sideForFocal === "CT");
+    const kind = roundKindForSide(replay, round, sideForFocal, halfRosters);
 
     tags.push({
       demoId,

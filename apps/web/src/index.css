@@ -1484,6 +1484,9 @@ code {
   padding: 0 0 0.65rem;
   border-bottom: 1px solid #1e2732;
 }
+.match-group-hits .filters {
+  margin: 0 0 0.4rem;
+}
 .series-bucket-head {
   margin: 0 0 0.35rem;
   font-size: 0.82rem;

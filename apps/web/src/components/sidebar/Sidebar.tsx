@@ -24,6 +24,7 @@ import { weaponHeadshotLabel } from "@/lib/weapons/weapons";
 import type { Replay } from "@/lib/replay/replayTypes";
 import { Utility } from "./Utility";
 import { WeaponIcon } from "@/components/weapons/WeaponIcon";
+import { MatchGroupHits } from "./MatchGroupHits";
 import { SeriesBucketPanel } from "./SeriesBucketPanel";
 import { SeriesUtilList } from "./SeriesUtilList";
 import { SeriesActionList } from "./SeriesActionList";
@@ -45,7 +46,7 @@ const TAB_LABEL: Record<Tab, string> = {
 };
 
 export const Sidebar = memo(function Sidebar() {
-  const { session, playback, review, view, places, habits } = useApp();
+  const { session, playback, review, view, places, habits, matchPaths } = useApp();
   const { settings, update } = useUserSettings();
   const matchPdf = useMatchPdfExport();
   const replay = session.replay;
@@ -179,6 +180,18 @@ export const Sidebar = memo(function Sidebar() {
         {activeTab === "action" && (
           <>
             {seriesMode && <SeriesBucketPanel />}
+            {!seriesMode && (
+              <MatchGroupHits
+                replay={replay}
+                places={places}
+                selected={selected}
+                side={matchPaths.side}
+                kind={matchPaths.kind}
+                onSide={matchPaths.setSide}
+                onKind={matchPaths.setKind}
+                overlay={matchPaths.overlay}
+              />
+            )}
             {showSeriesAction ? (
               <SeriesActionList beats={habits.seriesActionBeats} onJump={habits.playRound} />
             ) : (

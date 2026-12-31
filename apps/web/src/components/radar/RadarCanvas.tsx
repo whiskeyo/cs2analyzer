@@ -330,7 +330,7 @@ export function RadarCanvas(props: Props) {
     if (toolRef.current !== "pan") return;
     if (view.current.dragged) return;
     const p = propsRef.current;
-    if (p.habitsOverlay) return;
+    if (p.habitsOnly) return;
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     const calNow = p.cal;
