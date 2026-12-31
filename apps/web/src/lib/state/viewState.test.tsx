@@ -16,6 +16,7 @@ describe("useViewState", () => {
       result.current.select(2);
       result.current.setFollow(true);
       result.current.setTrails(true);
+      result.current.setOverallForks(true);
       result.current.setMoment(true);
       result.current.setTool("eraser");
       result.current.setLayers({ ...DEFAULT_LAYERS, names: false });
@@ -25,6 +26,7 @@ describe("useViewState", () => {
     expect(result.current.selected).toBeNull();
     expect(result.current.follow).toBe(false);
     expect(result.current.trails).toBe(false);
+    expect(result.current.overallForks).toBe(false);
     expect(result.current.moment).toBe(false);
     expect(result.current.tool).toBe("pan");
     expect(result.current.layers).toEqual(DEFAULT_LAYERS);
@@ -80,6 +82,15 @@ describe("useViewState", () => {
     });
     rerender({ layers: custom });
     expect(result.current.layers).toEqual({ ...DEFAULT_LAYERS, cone: false });
+  });
+
+  it("keeps Overall path forks off until the radar toggle turns them on", () => {
+    const { result } = renderHook(() => useViewState("a"));
+    expect(result.current.overallForks).toBe(false);
+    act(() => {
+      result.current.setOverallForks(true);
+    });
+    expect(result.current.overallForks).toBe(true);
   });
 
   it("clears follow through setSelected so Esc matches a radar deselect", () => {

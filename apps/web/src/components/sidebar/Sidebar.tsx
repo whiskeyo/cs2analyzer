@@ -190,6 +190,7 @@ export const Sidebar = memo(function Sidebar() {
                 onSide={matchPaths.setSide}
                 onKind={matchPaths.setKind}
                 overlay={matchPaths.overlay}
+                showPathMeta={view.overallForks}
               />
             )}
             {showSeriesAction ? (

@@ -184,4 +184,28 @@ describe("MapToolbar", () => {
     render(<MapToolbar {...toolbarProps()} />);
     expect(screen.queryByRole("button", { name: "Snapshot to playbook" })).not.toBeInTheDocument();
   });
+
+  it("hides Overall path forks unless the single-demo handler is provided", () => {
+    render(<MapToolbar {...toolbarProps()} />);
+    expect(screen.queryByRole("button", { name: "Overall path forks" })).not.toBeInTheDocument();
+  });
+
+  it("toggles Overall path forks next to the trail button", async () => {
+    const onOverallForks = vi.fn();
+    render(
+      <MapToolbar
+        {...toolbarProps({
+          view: { ...toolbarProps().view, overallForks: false },
+          viewActions: { ...toolbarProps().viewActions, onOverallForks },
+        })}
+      />,
+    );
+    const trail = screen.getByRole("button", { name: "Trail" });
+    const forks = screen.getByRole("button", { name: "Overall path forks" });
+    expect(trail.nextElementSibling).toBe(forks);
+    expect(forks).not.toHaveClass("on");
+    expect(forks).toHaveAttribute("title", "Overall path forks");
+    await userEvent.click(forks);
+    expect(onOverallForks).toHaveBeenCalledWith(true);
+  });
 });

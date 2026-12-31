@@ -84,12 +84,14 @@ function radarState(replay = makeReplay()) {
       tool: "pan",
       follow: false,
       trails: true,
+      overallForks: false,
       moment: false,
       selected: 0,
       layers: { ...DEFAULT_LAYERS },
       setTool: vi.fn(),
       setFollow: vi.fn(),
       setTrails: vi.fn(),
+      setOverallForks: vi.fn(),
       setMoment: vi.fn(),
       setLayers,
       resetView: vi.fn(),
@@ -161,6 +163,7 @@ describe("RadarStage", () => {
     expect(container.querySelector(".radar-col")).toBeInTheDocument();
     expect(screen.getByTestId("radar-canvas")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Draw" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Overall path forks" })).not.toHaveClass("on");
   });
 
   it("wires undo, clear, and bookmark actions from the toolbar", async () => {
@@ -400,6 +403,7 @@ describe("RadarStage", () => {
     aggregated.habits.overlay = overlay;
     vi.mocked(useApp).mockReturnValue(aggregated as unknown as ReturnType<typeof useApp>);
     renderStage();
+    expect(screen.queryByRole("button", { name: "Overall path forks" })).not.toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Player colours" });
     expect(list).toHaveTextContent("donk");
     expect(list).toHaveTextContent("m0NESY");

@@ -6,6 +6,7 @@
 export interface ChromeMessages {
   dialog: { close: string };
   timeline: { open: string };
+  toolbar: { overallForks: string };
   layers: {
     heading: string;
     hint: string;
@@ -59,6 +60,7 @@ export interface ChromeMessages {
 export const en = {
   dialog: { close: "Close" },
   timeline: { open: "Stats timeline" },
+  toolbar: { overallForks: "Overall path forks" },
   layers: {
     heading: "Radar overlays",
     hint: "This demo only. Defaults for the next demo stay under Default layers.",
@@ -116,6 +118,7 @@ export const en = {
 export const pl = {
   dialog: { close: "Zamknij" },
   timeline: { open: "Oś statystyk" },
+  toolbar: { overallForks: "Rozgałęzienia ścieżek Overall" },
   layers: {
     heading: "Nakładki radaru",
     hint: "Tylko ta demo. Domyślne na następną demo zostają w Domyślne warstwy.",

@@ -33,6 +33,7 @@ export function MatchGroupHits({
   onSide,
   onKind,
   overlay = null,
+  showPathMeta = false,
 }: {
   replay: Replay;
   places: MapPlaces | null;
@@ -42,6 +43,7 @@ export function MatchGroupHits({
   onSide?: (side: Side) => void;
   onKind?: (kind: RoundKind | "all") => void;
   overlay?: SeriesOverlay | null;
+  showPathMeta?: boolean;
 }) {
   const copy = useMessages().groupHits;
   const groups = listedGroups(places);
@@ -103,7 +105,7 @@ export function MatchGroupHits({
           </button>
         ))}
       </div>
-      {overlay && overlay.trails.length > 0 && (
+      {showPathMeta && overlay && overlay.trails.length > 0 && (
         <p className="muted tab-hint">
           {pathHint}{" "}
           {fillCopy(copy.pathMeta, {

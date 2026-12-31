@@ -41,6 +41,8 @@ export function idleView(): ViewState {
     setFollow: noop,
     trails: false,
     setTrails: noop,
+    overallForks: false,
+    setOverallForks: noop,
     moment: false,
     setMoment: noop,
     tool: "pan",

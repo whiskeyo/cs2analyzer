@@ -117,12 +117,51 @@ describe("MatchGroupHits", () => {
     expect(screen.queryByRole("list", { name: "Layout group hits" })).not.toBeInTheDocument();
   });
 
+  it("hides Overall fork meta until the radar toggle is on", () => {
+    render(
+      <MatchGroupHits
+        replay={replayWithSides()}
+        places={places()}
+        selected={null}
+        overlay={{
+          trails: [
+            {
+              demoId: "replay",
+              roundNumber: 1,
+              jumpTick: 0,
+              tps: 64,
+              steamId: 1,
+              playerName: "Alice",
+              color: "#fff",
+              points: [
+                { x: 0, y: 0, z: 0, tick: 0, yaw: 0 },
+                { x: 400, y: 0, z: 0, tick: 64, yaw: 0 },
+              ],
+              deathAt: null,
+              deathTick: null,
+              survivedAt: null,
+              survivedTick: null,
+            },
+          ],
+          branches: [],
+          branchOptions: { mergeDistance: 50, minShare: 0.05, stepDistance: 100 },
+          nades: [],
+          roundCount: 1,
+          windowSec: 20,
+        }}
+      />,
+    );
+    expect(screen.queryByText(/Overall forks for this side/)).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Layout group hits" })).toBeInTheDocument();
+  });
+
   it("reports Overall runs that min share left off the tree", () => {
     render(
       <MatchGroupHits
         replay={replayWithSides()}
         places={places()}
         selected={null}
+        showPathMeta
         overlay={{
           trails: [
             {
