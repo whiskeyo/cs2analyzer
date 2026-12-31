@@ -2,7 +2,9 @@ import { useApp } from "@/lib/state/appState";
 import { seriesTeamCandidates } from "@/lib/parse/session";
 import { isBucketOverlayActive, isMultiDemoSeries } from "@/lib/parse/seriesMode";
 import type { RoundKind } from "@/lib/parse/roundTags";
-import { filterHabitsNades } from "@/lib/parse/seriesOverlay";
+import { filterHabitsNades, overlayAtPlaySec } from "@/lib/parse/seriesOverlay";
+import { uncoveredTrailHeads } from "@/lib/parse/pathBranchCoverage";
+import { useMessages } from "@/lib/i18n/messages";
 import { isTutorialSeriesSession } from "@/lib/tutorial/activeRound";
 import { HabitsNadeLegend } from "./HabitsNadeLegend";
 
@@ -16,6 +18,7 @@ const KINDS: { id: RoundKind; label: string }[] = [
 /** Team, side, buy, and optional player filters for the habits overlay. */
 export function SeriesFilters() {
   const { session, habits } = useApp();
+  const hiddenCopy = useMessages().groupHits.hiddenRuns;
   const series = session.series;
   if (!isMultiDemoSeries(series)) return null;
 
@@ -25,6 +28,17 @@ export function SeriesFilters() {
   const tutorialSeries = series.demos.some((demo) => isTutorialSeriesSession(demo.id));
   const visibleNades =
     habits.overlay == null ? 0 : filterHabitsNades(habits.overlay.nades, habits.nadeFilter).length;
+  const visibleOverall =
+    habits.overlay && habits.overlayDisplay === "overall"
+      ? overlayAtPlaySec(habits.overlay, habits.bucketPlaySec)
+      : null;
+  const hiddenRuns = visibleOverall
+    ? uncoveredTrailHeads(
+        visibleOverall.trails,
+        visibleOverall.branches,
+        visibleOverall.branchOptions.mergeDistance,
+      )
+    : 0;
 
   return (
     <div className="series-filters">
@@ -166,7 +180,8 @@ export function SeriesFilters() {
             : habits.overlayTrails
               ? `${habits.overlay.trails.length} paths`
               : "paths off"}{" "}
-          · {habits.overlayArrows ? `${habits.overlay.trails.length} arrows` : "arrows off"} · ·{" "}
+          · {habits.overlayArrows ? `${habits.overlay.trails.length} arrows` : "arrows off"}
+          {hiddenRuns > 0 ? ` · ${hiddenCopy.replace("{count}", String(hiddenRuns))}` : ""} · ·{" "}
           {visibleNades} nades
         </span>
       )}

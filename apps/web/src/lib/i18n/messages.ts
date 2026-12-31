@@ -49,6 +49,10 @@ export interface ChromeMessages {
     force: string;
     full: string;
     empty: string;
+    pathHintSide: string;
+    pathHintPlayer: string;
+    pathMeta: string;
+    hiddenRuns: string;
   };
 }
 
@@ -100,6 +104,12 @@ export const en = {
     force: "Force",
     full: "Full",
     empty: "No layout-group samples for this filter.",
+    pathHintSide:
+      "Overall forks for this side. Rare runs below the min-share cutoff stay off the tree.",
+    pathHintPlayer:
+      "Overall forks for this player. Rare runs below the min-share cutoff stay off the tree.",
+    pathMeta: "{runs} runs · {branches} branches",
+    hiddenRuns: "{count} runs sit off the drawn forks",
   },
 } satisfies ChromeMessages;
 
@@ -151,6 +161,12 @@ export const pl = {
     force: "Force",
     full: "Full",
     empty: "Brak próbek grup układu dla tego filtra.",
+    pathHintSide:
+      "Rozgałęzienia Overall dla tej strony. Rzadkie biegi poniżej progu min share zostają poza drzewem.",
+    pathHintPlayer:
+      "Rozgałęzienia Overall dla tego gracza. Rzadkie biegi poniżej progu min share zostają poza drzewem.",
+    pathMeta: "{runs} biegów · {branches} rozgałęzień",
+    hiddenRuns: "{count} biegów leży poza narysowanymi rozgałęzieniami",
   },
 } satisfies ChromeMessages;
 

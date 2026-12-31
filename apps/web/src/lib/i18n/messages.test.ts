@@ -47,4 +47,15 @@ describe("chrome messages", () => {
     expect(en.groupHits.hintSide.toLowerCase()).not.toMatch(/viewer/);
     expect(pl.groupHits.hintSide.toLowerCase()).not.toMatch(/viewer/);
   });
+
+  it("translates Overall path-fork copy", () => {
+    expect(en.groupHits.pathHintSide).toMatch(/Overall forks/);
+    expect(pl.groupHits.pathHintSide.length).toBeGreaterThan(0);
+    expect(en.groupHits.hiddenRuns).toMatch(/\{count\}/);
+    expect(pl.groupHits.hiddenRuns).toMatch(/\{count\}/);
+    expect(en.groupHits.pathMeta).toMatch(/\{runs\}/);
+    expect(pl.groupHits.pathMeta).toMatch(/\{branches\}/);
+    expect(en.groupHits.pathHintPlayer.toLowerCase()).not.toMatch(/viewer/);
+    expect(pl.groupHits.pathHintPlayer.toLowerCase()).not.toMatch(/viewer/);
+  });
 });
