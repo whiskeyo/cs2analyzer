@@ -58,4 +58,11 @@ describe("chrome messages", () => {
     expect(en.groupHits.pathHintPlayer.toLowerCase()).not.toMatch(/viewer/);
     expect(pl.groupHits.pathHintPlayer.toLowerCase()).not.toMatch(/viewer/);
   });
+
+  it("translates the Overall path-forks toolbar toggle", () => {
+    expect(en.toolbar.overallForks).toBe("Overall path forks");
+    expect(pl.toolbar.overallForks.length).toBeGreaterThan(0);
+    expect(en.toolbar.overallForks.toLowerCase()).not.toMatch(/viewer/);
+    expect(pl.toolbar.overallForks.toLowerCase()).not.toMatch(/viewer/);
+  });
 });

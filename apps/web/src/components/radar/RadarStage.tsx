@@ -45,7 +45,7 @@ export function RadarStage() {
   if (!replay) return null;
   const { tick } = playback;
   const habitsOnly = habits.overlay != null;
-  const pathOverlay = habitsOnly ? null : (matchPaths?.overlay ?? null);
+  const pathOverlay = habitsOnly || !view.overallForks ? null : (matchPaths?.overlay ?? null);
   const radarOverlay = habits.overlay ?? pathOverlay;
   const aggregated = isAggregatedView(session.series, habits);
   const round = currentRound(replay, tick);
@@ -73,6 +73,7 @@ export function RadarStage() {
         view={{
           follow: view.follow,
           trails: view.trails,
+          overallForks: view.overallForks,
           moment: view.moment,
           canFollow: view.selected != null,
         }}
@@ -132,6 +133,7 @@ export function RadarStage() {
         viewActions={{
           onFollow: view.setFollow,
           onTrails: view.setTrails,
+          onOverallForks: aggregated ? undefined : view.setOverallForks,
           onMoment: view.setMoment,
           onResetView: view.resetView,
         }}

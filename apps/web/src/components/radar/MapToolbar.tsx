@@ -15,10 +15,10 @@ export function MapToolbar({
 }: MapToolbarProps) {
   const messages = useMessages();
   const { tool, color, paletteId, floorMode, hasFloors, canUndo, canRedo } = review;
-  const { follow, trails, moment, canFollow } = view;
+  const { follow, trails, overallForks, moment, canFollow } = view;
   const { onTool, onColor, onPalette, onFloorMode, onUndo, onRedo, onClear, onStampBookmark } =
     reviewActions;
-  const { onFollow, onTrails, onMoment, onResetView } = viewActions;
+  const { onFollow, onTrails, onOverallForks, onMoment, onResetView } = viewActions;
   const draw = drawingsEnabled;
 
   return (
@@ -110,6 +110,14 @@ export function MapToolbar({
         path="track"
       />
       <ToolbarIconBtn title="Trail" on={trails} onClick={() => onTrails(!trails)} path="trail" />
+      {onOverallForks ? (
+        <ToolbarIconBtn
+          title={messages.toolbar.overallForks}
+          on={overallForks ?? false}
+          onClick={() => onOverallForks(!(overallForks ?? false))}
+          path="forks"
+        />
+      ) : null}
       <ToolbarIconBtn
         title="Moment: new drawings and bookmarks last a few seconds from this tick"
         on={moment}

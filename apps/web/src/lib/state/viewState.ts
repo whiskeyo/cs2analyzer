@@ -24,6 +24,7 @@ export function useViewState(
   const [reviewTabEpoch, setReviewTabEpoch] = useState(0);
   const [follow, setFollow] = useState(false);
   const [trails, setTrails] = useState(false);
+  const [overallForks, setOverallForks] = useState(false);
   const [moment, setMoment] = useState(false);
   const [tool, setTool] = useState<DrawTool>(defaultTool);
   const [layers, setLayers] = useState<MapLayers>(() => ({ ...defaultLayers }));
@@ -37,6 +38,7 @@ export function useViewState(
     setFollow(false);
     setLayers({ ...layersDefaultRef.current });
     setTrails(false);
+    setOverallForks(false);
     setMoment(false);
     setTool(toolDefaultRef.current);
     setViewEpoch((n) => n + 1);
@@ -71,6 +73,8 @@ export function useViewState(
     setFollow,
     trails,
     setTrails,
+    overallForks,
+    setOverallForks,
     moment,
     setMoment,
     tool,

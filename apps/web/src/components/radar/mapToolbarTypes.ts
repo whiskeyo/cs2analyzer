@@ -13,6 +13,7 @@ export interface MapToolbarReviewState {
 export interface MapToolbarViewState {
   follow: boolean;
   trails: boolean;
+  overallForks?: boolean;
   moment: boolean;
   canFollow: boolean;
 }
@@ -31,6 +32,7 @@ export interface MapToolbarReviewActions {
 export interface MapToolbarViewActions {
   onFollow: (follow: boolean) => void;
   onTrails: (trails: boolean) => void;
+  onOverallForks?: (overallForks: boolean) => void;
   onMoment: (moment: boolean) => void;
   onResetView: () => void;
 }
