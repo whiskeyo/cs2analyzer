@@ -111,6 +111,14 @@ describe("MatchGroupHits", () => {
     expect(list).toHaveTextContent("0%");
   });
 
+  it("uses the provided side for a selected player on T", () => {
+    render(<MatchGroupHits replay={replayWithSides()} places={places()} selected={2} side="T" />);
+    expect(screen.getByRole("heading", { name: "Cara · T" })).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Layout group hits" });
+    expect(list).toHaveTextContent("B");
+    expect(list).toHaveTextContent(formatGroupHitPercent(2, 3));
+  });
+
   it("keeps side and buy filters when the map has no layout groups", () => {
     render(<MatchGroupHits replay={replayWithSides()} places={null} selected={null} />);
     expect(screen.getByRole("toolbar", { name: "Layout group side" })).toBeInTheDocument();
