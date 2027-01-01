@@ -1,4 +1,5 @@
 /target
+apps/server/target
 **/*.rs.bk
 apps/web/node_modules
 apps/web/dist
@@ -14,4 +15,5 @@ test-demos/files/
 testdata/*.dem
 testdata/*.bin
 .env
+apps/server/.env
 
